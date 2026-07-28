@@ -9,7 +9,7 @@ window.onload = () => {  // Quando a página carregar ela vai criar essa variave
         physics: {  // Adiciona fisica no jogo
             default: 'arcade',
             arcade: {
-                gravity: {y: 3000}
+                gravity: {y: 1000}
             }
         },
         pixelArt: true // Remove o efeito de blur (borrar a sprite)
