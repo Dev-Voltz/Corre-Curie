@@ -1,0 +1,114 @@
+PROTÓTIPO DE PLATAFORMA — PHASER 3
+==================================
+
+OBJETIVO DESTA VERSÃO
+---------------------
+Esta é uma primeira base técnica, não o jogo final. Ela serve para confirmar que:
+- um jogador se move para a esquerda e para a direita com A e D;
+- a barra de espaço faz o jogador pular;
+- a gravidade puxa o jogador para baixo;
+- o jogador pousa nas plataformas por causa das colisões;
+- o cenário é mais largo que a tela e a câmera acompanha o jogador na horizontal.
+
+ARQUIVOS
+--------
+index.html
+  Abre a página do jogo, carrega o Phaser 3.90.0 e depois carrega src/game.js.
+
+src/game.js
+  Contém a cena do jogo, a física, os objetos de teste, os controles e a câmera.
+
+POR QUE USAMOS RETÂNGULOS?
+--------------------------
+Os retângulos são formas temporárias, para testar a lógica antes de trabalhar com arte.
+Assim, se houver um problema de salto ou colisão, fica mais fácil descobrir se o problema
+é na programação ou numa imagem/sprite. Depois poderemos trocar esses retângulos por artes.
+
+CONCEITOS IMPORTANTES
+---------------------
+1. Arcade Physics
+   É o sistema de física escolhido na configuração. Para este protótipo ele fornece
+   gravidade, velocidade e colisões simples, adequadas a um jogo de plataforma 2D.
+
+2. Corpo dinâmico do jogador
+   O jogador é criado com this.physics.add.sprite(...). Isso lhe dá um corpo físico que
+   pode se mover e ser afetado pela gravidade.
+
+3. Grupo estático de plataformas
+   this.physics.add.staticGroup() cria um grupo para objetos que não devem cair nem se
+   deslocar. O chão e as plataformas são inseridos nesse grupo.
+
+4. Collider
+   this.physics.add.collider(this.player, this.platforms) solicita ao Phaser que trate
+   as colisões entre o jogador e as plataformas, separando os corpos quando se encontram.
+
+5. Velocidade horizontal
+   setVelocityX() define a velocidade para esquerda, direita ou zero. A velocidade é
+   alterada enquanto A ou D estiver pressionada.
+
+6. Pulo
+   JustDown() detecta o início de uma pressão da tecla Espaço. O pulo só ocorre se o
+   corpo estiver encostando embaixo ou bloqueado embaixo, evitando pulo infinito no ar.
+   A velocidade vertical negativa lança o personagem para cima; a gravidade o traz de volta.
+
+7. Câmera lateral
+   O mundo tem 3000 pixels de largura, mas a janela mostra 960 pixels. A câmera acompanha
+   o jogador horizontalmente para revelar novas partes do cenário.
+
+8. Texturas temporárias
+   createRectangleTexture() usa Graphics do próprio Phaser para gerar texturas simples.
+   Isso evita depender de arquivos de imagem nesta etapa.
+
+COMO EXECUTAR
+-------------
+1. Extraia a pasta do protótipo.
+2. Abra a pasta no VS Code.
+3. Execute index.html por um servidor local, por exemplo a extensão Live Server.
+4. Abra a página no navegador e clique na área do jogo se as teclas não responderem.
+5. Use A e D para andar e Espaço para pular.
+
+TESTES
+------
+[ ] O jogador começa apoiado no chão, sem cair através dele.
+[ ] A faz o jogador andar para a esquerda.
+[ ] D faz o jogador andar para a direita.
+[ ] Soltar A e D faz o jogador parar horizontalmente.
+[ ] Espaço faz o jogador pular.
+[ ] Segurar Espaço não permite pular repetidamente no ar.
+[ ] O jogador aterrissa sobre as plataformas elevadas.
+[ ] O jogador não atravessa o chão nem as plataformas.
+[ ] A câmera acompanha o movimento horizontal.
+[ ] O texto dos controles permanece parado na tela.
+
+AJUSTES PARA EXPERIMENTAR
+-------------------------
+- PLAYER_SPEED controla a velocidade horizontal.
+- JUMP_SPEED controla a força inicial do pulo. Um valor maior faz o jogador subir mais.
+- physics.arcade.gravity.y controla a força da gravidade. Se mudar a gravidade,
+  teste novamente a altura dos saltos.
+- platformPositions define a posição das plataformas no mundo.
+
+LIMITES CONHECIDOS DESTA ETAPA
+-----------------------------
+- O jogador é representado por um retângulo azul, sem animação.
+- Não há segundo jogador, obstáculos com dano, checkpoints ou tela de vitória.
+- A fase é apenas um cenário de teste; as distâncias ainda precisam ser ajustadas por testes.
+- O Phaser é carregado de um CDN, então a página precisa de conexão com a Internet para
+  baixar a biblioteca nesta versão do protótipo.
+
+DOCUMENTAÇÃO OFICIAL CONSULTADA
+-------------------------------
+Tutorial oficial: Making your first Phaser Game
+https://docs.phaser.io/phaser/getting-started/making-your-first-phaser-game
+
+Arcade Physics
+https://docs.phaser.io/phaser/concepts/physics/arcade
+
+Arquivo oficial de versões do Phaser 3
+https://phaser.io/download/phaser3
+
+VERSÃO
+------
+Este protótipo carrega Phaser 3.90.0 a partir de um CDN com versão fixada. Antes de integrar
+este código ao projeto principal do grupo, confirme se todos estão usando essa mesma versão
+ou adapte e teste conforme a versão real do projeto.

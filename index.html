@@ -1,15 +1,33 @@
-<!DOCTYPE html>
-<html lang="pt-br">
+<!doctype html>
+<html lang="pt-BR">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Protótipo</title>
-    <link rel="stylesheet" href="style.css">
-    <script src="JS/phaser.js"></script>
-    <script src="JS/cena1.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <title>Protótipo de Plataforma — Phaser 3</title>
+
+  <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
-    
-    <script src="JS/main.js"></script>
+  <main>
+    <h1>Corre Curie! — Protótipo</h1>
+
+    <div id="game-container">
+      <button id="fullscreen-button" type="button" aria-label="Entrar em tela cheia" title="Tela cheia">
+        ⛶
+      </button>
+    </div>
+
+    <p class="note">
+      <strong>Clique no botão no canto superior direito para deixar em Tela Cheia.</strong>
+    </p>
+  </main>
+
+  <!-- Biblioteca Phaser 3 -->
+  <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
+
+  <!-- Código do jogo -->
+  <script src="src/game.js"></script>
 </body>
 </html>

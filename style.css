@@ -1,4 +1,80 @@
 * {
-    margin: 0;
-    padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: #101820;
+  color: #f5f7fa;
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+main {
+  width: min(100%, 1000px);
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 1.35rem;
+}
+
+p {
+  margin: 0 0 14px;
+  color: #cbd5e1;
+  line-height: 1.45;
+}
+
+#game-container {
+  width: 100%;
+  overflow: hidden;
+  border: 2px solid #475569;
+  border-radius: 8px;
+  background: #d8f0ff;
+  position: relative;
+}
+
+#game-container canvas {
+  display: block;
+  max-width: 100%;
+}
+
+.note {
+  margin-top: 12px;
+  font-size: .9rem;
+}
+
+code {
+  color: #bae6fd;
+}
+
+#fullscreen-button {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 10;
+
+  padding: 4px;
+  border: none;
+  background: transparent;
+
+  color: #021169;
+  font-size: 48px;
+  line-height: 1;
+
+  cursor: pointer;
+  opacity: 0.85;
+}
+
+#fullscreen-button:hover {
+  opacity: 1;
+}
+
+/* OCULTAR O BOTÃO DURANTE A TELA CHEIA */
+
+#game-container:fullscreen #fullscreen-button {
+  display: none;
 }
