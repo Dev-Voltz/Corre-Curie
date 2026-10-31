@@ -38,6 +38,15 @@ class PrototypeScene extends Phaser.Scene {
 
   preload() {
     this.load.image('life-hearts', 'assets/vida.png');
+    this.load.spritesheet('marie-idle', 'assets/idle_1.png', {
+      frameWidth: 64,
+      frameHeight: 64
+    });
+
+    this.load.spritesheet('marie-run', 'assets/run.png', {
+      frameWidth: 64,
+      frameHeight: 64
+    });
   }
 
   create() {
@@ -45,7 +54,6 @@ class PrototypeScene extends Phaser.Scene {
     // PREPARAÇÃO DAS TEXTURAS
 
     // Texturas temporárias feitas pelo próprio Phaser.
-    createRectangleTexture(this, 'player-placeholder', 32, 44, 0x2563eb);
     createRectangleTexture(this, 'platform-placeholder', 180, 24, 0x438a5e);
     createRectangleTexture(this, 'ground-placeholder', 600, 40, 0x315c42);
 
@@ -81,10 +89,33 @@ class PrototypeScene extends Phaser.Scene {
     }
 
 
-    // CRIAÇÃO DO JOGADOR
+    // CRIAÇÃO DA MARIE
 
-    this.player = this.physics.add.sprite(100, 450, 'player-placeholder');
+    this.player = this.physics.add.sprite(100, 450, 'marie-idle', 0);
 
+    // ANIMAÇÕES DA MARIE
+
+    this.anims.create({
+      key: 'marie-idle',
+      frames: this.anims.generateFrameNumbers('marie-idle', {
+        start: 0,
+        end: 3
+      }),
+      frameRate: 4,
+      repeat: -1
+    });
+
+    this.anims.create({
+      key: 'marie-run',
+      frames: this.anims.generateFrameNumbers('marie-run', {
+        start: 0,
+        end: 7
+      }),
+      frameRate: 16,
+      repeat: -1
+    });
+
+    this.player.play('marie-idle');
 
     // FÍSICA E COLISÕES
 
@@ -99,6 +130,9 @@ class PrototypeScene extends Phaser.Scene {
 
     // Colisão entre o jogador e as plataformas.
     this.physics.add.collider(this.player, this.platforms);
+
+    // Ajusta a área de colisão ao tamanho visual da personagem.
+    this.player.body.setSize(24, 48, true);
 
 
     // CONFIGURAÇÃO DOS CONTROLES
@@ -166,14 +200,28 @@ class PrototypeScene extends Phaser.Scene {
 
     if (this.keys.left.isDown) {
       this.player.setVelocityX(-PLAYER_SPEED);
+      this.player.setFlipX(true);
 
     } else if (this.keys.right.isDown) {
       this.player.setVelocityX(PLAYER_SPEED);
+      this.player.setFlipX(false);
 
     } else {
       this.player.setVelocityX(0);
     }
 
+    // ANIMAÇÕES DE MOVIMENTAÇÃO
+
+    // Verifica se a personagem está se movimentando.
+    const isMoving = Math.abs(this.player.body.velocity.x) > 0;
+
+    // Alterna entre correr e ficar parada.
+    if (isMoving) {
+      this.player.play('marie-run', true);
+
+    } else {
+      this.player.play('marie-idle', true);
+    }
 
     // PULO DO JOGADOR
 
