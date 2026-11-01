@@ -7,7 +7,9 @@ const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 540;
 const WORLD_WIDTH = 4000;
 
-const PLAYER_SPEED = 260;
+const PLAYER_MAX_SPEED = 220;
+const PLAYER_ACCELERATION = 900;
+const PLAYER_DRAG = 1000;
 const JUMP_SPEED = 520;
 
 const DAMAGE_INVULNERABILITY_MS = 1000;
@@ -37,7 +39,11 @@ class PrototypeScene extends Phaser.Scene {
   // CARREGAMENTO DE RECURSOS
 
   preload() {
-    this.load.image('life-hearts', 'assets/vida.png');
+    this.load.spritesheet('life-hearts', 'assets/hearts.png', {
+      frameWidth: 64,
+      frameHeight: 16
+    });
+
     this.load.spritesheet('marie-idle', 'assets/idle_1.png', {
       frameWidth: 64,
       frameHeight: 64
@@ -47,7 +53,19 @@ class PrototypeScene extends Phaser.Scene {
       frameWidth: 64,
       frameHeight: 64
     });
+
+    this.load.spritesheet('marie-jump', 'assets/jump.png', {
+      frameWidth: 64,
+      frameHeight: 64
+    });
+
+    this.load.spritesheet('landing-dust', 'assets/dust.png', {
+      frameWidth: 663,
+      frameHeight: 260
+    });
+
   }
+
 
   create() {
 
@@ -95,6 +113,7 @@ class PrototypeScene extends Phaser.Scene {
 
     // ANIMAÇÕES DA MARIE
 
+    // Correr e Parada
     this.anims.create({
       key: 'marie-idle',
       frames: this.anims.generateFrameNumbers('marie-idle', {
@@ -115,7 +134,79 @@ class PrototypeScene extends Phaser.Scene {
       repeat: -1
     });
 
+    // Tudo envolvendo o Pulo
+    this.anims.create({
+      key: 'marie-jump-up',
+      frames: this.anims.generateFrameNumbers('marie-jump', {
+        start: 0,
+        end: 5
+      }),
+      frameRate: 6,
+      repeat: 0
+    });
+
+    this.anims.create({
+      key: 'marie-jump-fall',
+      frames: this.anims.generateFrameNumbers('marie-jump', {
+        start: 6,
+        end: 9
+      }),
+      frameRate: 6,
+      repeat: 0
+    });
+
+    this.anims.create({
+      key: 'marie-jump-land',
+      frames: this.anims.generateFrameNumbers('marie-jump', {
+        start: 10,
+        end: 12
+      }),
+      frameRate: 6,
+      repeat: 0
+    });
+
+    this.anims.create({
+      key: 'landing-dust',
+      frames: this.anims.generateFrameNumbers('landing-dust', {
+        start: 0,
+        end: 8
+      }),
+      frameRate: 18,
+      repeat: 0
+    });
+
     this.player.play('marie-idle');
+
+    // Vida / Corações
+    // Primeiro dano: 3 corações para 2.
+    this.anims.create({
+      key: 'heart-damage-3',
+      frames: this.anims.generateFrameNumbers('life-hearts', {
+        frames: [0, 3, 6, 9]
+      }),
+      frameRate: 6,
+      repeat: 0
+    });
+
+    // Segundo dano: 2 corações para 1.
+    this.anims.create({
+      key: 'heart-damage-2',
+      frames: this.anims.generateFrameNumbers('life-hearts', {
+        frames: [1, 4, 7, 10]
+      }),
+      frameRate: 6,
+      repeat: 0
+    });
+
+    // Terceiro dano: 1 coração para 0.
+    this.anims.create({
+      key: 'heart-damage-1',
+      frames: this.anims.generateFrameNumbers('life-hearts', {
+        frames: [2, 5, 8, 11]
+      }),
+      frameRate: 6,
+      repeat: 0
+    });
 
     // FÍSICA E COLISÕES
 
@@ -134,6 +225,9 @@ class PrototypeScene extends Phaser.Scene {
     // Ajusta a área de colisão ao tamanho visual da personagem.
     this.player.body.setSize(24, 48, true);
 
+    // Configura a movimentação horizontal.
+    this.player.body.setMaxVelocityX(PLAYER_MAX_SPEED);
+    this.player.body.setDragX(PLAYER_DRAG);
 
     // CONFIGURAÇÃO DOS CONTROLES
 
@@ -144,6 +238,21 @@ class PrototypeScene extends Phaser.Scene {
       damageTest: Phaser.Input.Keyboard.KeyCodes.H
     });
 
+    // CONTROLES AO SAIR DA TELA CHEIA
+
+    this.scale.on('leavefullscreen', () => {
+
+      // Reseta o estado das teclas.
+      this.keys.left.reset();
+      this.keys.right.reset();
+      this.keys.jump.reset();
+      this.keys.damageTest.reset();
+
+      // Interrompe a movimentação horizontal.
+      this.player.body.setAccelerationX(0);
+      this.player.setVelocityX(0);
+
+    });
 
     // CONFIGURAÇÃO DA CÂMERA
 
@@ -152,6 +261,20 @@ class PrototypeScene extends Phaser.Scene {
 
     // A câmera acompanha o jogador horizontalmente.
     this.cameras.main.startFollow(this.player, true, 1, 0);
+
+    // ESTADOS DO PULO E ATERRISSAGEM
+    this.wasOnGround = false;
+    this.ignoreInitialLanding = true;
+    this.isLanding = false;
+
+    // Detecta o fim da animação de aterrissagem.
+    this.player.on('animationcomplete', (animation) => {
+
+      if (animation.key === 'marie-jump-land') {
+        this.isLanding = false;
+      }
+
+    });
 
 
     // INTERFACE DO JOGO (HUD)
@@ -169,17 +292,8 @@ class PrototypeScene extends Phaser.Scene {
     this.lives = 3;
     this.isInvulnerable = false;
 
-    // Acessa a textura dos corações carregada no preload.
-    const heartsTexture = this.textures.get('life-hearts');
-
-    // Recorta os quatro estados da imagem original.
-    heartsTexture.add('lives-3', 0, 11, 0, 42, 16);
-    heartsTexture.add('lives-2', 0, 11, 16, 42, 16);
-    heartsTexture.add('lives-1', 0, 11, 32, 42, 16);
-    heartsTexture.add('lives-0', 0, 11, 48, 42, 16);
-
-    // Exibe inicialmente os três corações.
-    this.lifeHud = this.add.image(16, 100, 'life-hearts', 'lives-3');
+    // Exibe os corações do jogador.
+    this.lifeHud = this.add.sprite(-20, 100, 'life-hearts', 0);
 
     this.lifeHud.setOrigin(0, 0);
     this.lifeHud.setScale(3);
@@ -190,49 +304,74 @@ class PrototypeScene extends Phaser.Scene {
   }
 
   // ATUALIZAÇÃO DA CENA
-
   update() {
 
     // MOVIMENTAÇÃO HORIZONTAL
-
-    // Primeiro zeramos a velocidade horizontal.
-    // Depois aplicamos a direção pressionada.
-
     if (this.keys.left.isDown) {
-      this.player.setVelocityX(-PLAYER_SPEED);
+      this.player.body.setAccelerationX(-PLAYER_ACCELERATION);
       this.player.setFlipX(true);
-
     } else if (this.keys.right.isDown) {
-      this.player.setVelocityX(PLAYER_SPEED);
+      this.player.body.setAccelerationX(PLAYER_ACCELERATION);
       this.player.setFlipX(false);
-
     } else {
-      this.player.setVelocityX(0);
+      this.player.body.setAccelerationX(0);
     }
 
-    // ANIMAÇÕES DE MOVIMENTAÇÃO
-
-    // Verifica se a personagem está se movimentando.
-    const isMoving = Math.abs(this.player.body.velocity.x) > 0;
-
-    // Alterna entre correr e ficar parada.
-    if (isMoving) {
-      this.player.play('marie-run', true);
-
-    } else {
-      this.player.play('marie-idle', true);
-    }
-
-    // PULO DO JOGADOR
-
-    // Verifica se o jogador está tocando o chão ou uma plataforma.
+    // VERIFICAÇÃO DO CHÃO
     const isOnGround =
       this.player.body.blocked.down ||
       this.player.body.touching.down;
 
-    // JustDown impede o pulo de ser repetido continuamente.
+    // PULO DO JOGADOR
     if (Phaser.Input.Keyboard.JustDown(this.keys.jump) && isOnGround) {
+      this.isLanding = false;
       this.player.setVelocityY(-JUMP_SPEED);
+    }
+
+    // DETECÇÃO DE ATERRISSAGEM
+    const justLanded =
+      !this.wasOnGround &&
+      isOnGround &&
+      this.player.body.velocity.y >= 0;
+    if (justLanded) {
+      if (this.ignoreInitialLanding) {
+        // Ignora a primeira queda ao iniciar o jogo.
+        this.ignoreInitialLanding = false;
+      } else {
+        // Inicia a animação de aterrissagem.
+        this.isLanding = true;
+        this.player.play('marie-jump-land');
+        // Cria o efeito de poeira.
+        this.createLandingDust();
+      }
+    }
+
+    // Atualiza o estado do chão.
+    this.wasOnGround = isOnGround;
+
+    // ANIMAÇÕES DE MOVIMENTAÇÃO
+    const isMoving = Math.abs(this.player.body.velocity.x) > 10;
+    const isGoingUp = this.player.body.velocity.y < 0;
+    const isAirborne = !isOnGround || isGoingUp;
+
+    if (!this.isLanding) {
+      let animationKey;
+      if (isAirborne) {
+        // SUBIDA OU DESCIDA
+        animationKey = isGoingUp
+          ? 'marie-jump-up'
+          : 'marie-jump-fall';
+      } else {
+        // PARADA OU CORRIDA
+        animationKey = isMoving
+          ? 'marie-run'
+          : 'marie-idle';
+      }
+      // Evita reiniciar a animação em todas as atualizações.
+      if (this.player.anims.currentAnim?.key !== animationKey) {
+        this.player.play(animationKey);
+      }
+
     }
 
     // TESTE DE RECEBIMENTO DE DANO
@@ -245,40 +384,82 @@ class PrototypeScene extends Phaser.Scene {
     // VIDA PT2
 
     updateLifeHud() {
-      this.lifeHud.setFrame(`lives-${this.lives}`);
+      const framesByLives = {
+        3: 0,
+        2: 9,
+        1: 10,
+        0: 11
+      };
+      this.lifeHud.setFrame(framesByLives[this.lives]);
     }
 
     takeDamage() {
-
-    if (this.isInvulnerable || this.lives <= 0) {
-      return;
-    }
-
-    this.lives--;
-    this.updateLifeHud();
-    this.isInvulnerable = true;
-
-    this.tweens.add({
-      targets: this.player,
-      alpha: 0.2,
-      duration: 100,
-      yoyo: true,
-      repeat: 4,
-      ease: 'Linear',
-
-      onComplete: () => {
-        this.player.setAlpha(1);
+      if (this.isInvulnerable || this.lives <= 0) {
+        return;
       }
-    });
 
-    this.time.delayedCall(DAMAGE_INVULNERABILITY_MS, () => {
-      this.isInvulnerable = false;
-    });
+      const livesBeforeDamage = this.lives;
+      this.lives--;
 
-    if (this.lives === 0) {
-      console.log('Marie perdeu todas as vidas!');
+      // ANIMAÇÃO DOS CORAÇÕES.
+      const damageAnimations = {
+        3: 'heart-damage-3',
+        2: 'heart-damage-2',
+        1: 'heart-damage-1'
+      };
+
+      const animationKey = damageAnimations[livesBeforeDamage];
+      this.lifeHud.play(animationKey);
+
+      // SISTEMA DE INVULNERABILIDADE.
+      this.isInvulnerable = true;
+
+      // Efeito visual de piscar da personagem.
+      this.tweens.add({
+        targets: this.player,
+        alpha: 0.2,
+        duration: 100,
+        yoyo: true,
+        repeat: 4,
+        ease: 'Linear',
+
+        onComplete: () => {
+          this.player.setAlpha(1);
+        }
+      });
+
+      // Tempo de invulnerabilidade.
+      this.time.delayedCall(DAMAGE_INVULNERABILITY_MS, () => {
+        this.isInvulnerable = false;
+      });
+
+      // VERIFICAÇÃO DE DERROTA.
+      if (this.lives === 0) {
+        console.log('Marie perdeu todas as vidas!');
+      }
     }
-  }
+
+    // POEIRA NA ATERRISSAGEM
+    createLandingDust() {
+      const dust = this.add.sprite(
+        this.player.x,
+        this.player.body.bottom,
+        'landing-dust'
+      );
+      // Posiciona a poeira junto aos pés da Marie.
+      dust.setOrigin(0.5, 1);
+      // Reduz o tamanho da imagem original.
+      dust.setScale(0.1);
+      // Desenha a poeira acima da personagem.
+      dust.setDepth(this.player.depth + 1);
+      // Executa a animação uma única vez.
+      dust.play('landing-dust');
+      // Remove o efeito quando a animação terminar.
+      dust.once('animationcomplete', () => {
+        dust.destroy();
+      });
+
+    }
 
 }
 
