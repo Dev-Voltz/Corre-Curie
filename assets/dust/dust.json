@@ -1,0 +1,195 @@
+{
+  "frames": {
+    "Smoke Explosion_Frame_03": {
+      "frame": {
+        "x": 149,
+        "y": 113,
+        "w": 363,
+        "h": 147
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 222,
+        "y": 520,
+        "w": 363,
+        "h": 147
+      },
+      "sourceSize": {
+        "w": 800,
+        "h": 800
+      }
+    },
+    "Smoke Explosion_Frame_04": {
+      "frame": {
+        "x": 763,
+        "y": 45,
+        "w": 460,
+        "h": 215
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 175,
+        "y": 476,
+        "w": 460,
+        "h": 215
+      },
+      "sourceSize": {
+        "w": 800,
+        "h": 800
+      }
+    },
+    "Smoke Explosion_Frame_05": {
+      "frame": {
+        "x": 1394,
+        "y": 28,
+        "w": 525,
+        "h": 232
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 143,
+        "y": 481,
+        "w": 525,
+        "h": 232
+      },
+      "sourceSize": {
+        "w": 800,
+        "h": 800
+      }
+    },
+    "Smoke Explosion_Frame_06": {
+      "frame": {
+        "x": 2023,
+        "y": 0,
+        "w": 592,
+        "h": 260
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 106,
+        "y": 474,
+        "w": 592,
+        "h": 260
+      },
+      "sourceSize": {
+        "w": 800,
+        "h": 800
+      }
+    },
+    "Smoke Explosion_Frame_07": {
+      "frame": {
+        "x": 2671,
+        "y": 19,
+        "w": 623,
+        "h": 241
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 93,
+        "y": 511,
+        "w": 623,
+        "h": 241
+      },
+      "sourceSize": {
+        "w": 800,
+        "h": 800
+      }
+    },
+    "Smoke Explosion_Frame_08": {
+      "frame": {
+        "x": 3323,
+        "y": 14,
+        "w": 645,
+        "h": 246
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 77,
+        "y": 522,
+        "w": 645,
+        "h": 246
+      },
+      "sourceSize": {
+        "w": 800,
+        "h": 800
+      }
+    },
+    "Smoke Explosion_Frame_09": {
+      "frame": {
+        "x": 3978,
+        "y": 27,
+        "w": 661,
+        "h": 233
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 74,
+        "y": 539,
+        "w": 661,
+        "h": 233
+      },
+      "sourceSize": {
+        "w": 800,
+        "h": 800
+      }
+    },
+    "Smoke Explosion_Frame_10": {
+      "frame": {
+        "x": 4674,
+        "y": 55,
+        "w": 595,
+        "h": 205
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 139,
+        "y": 551,
+        "w": 595,
+        "h": 205
+      },
+      "sourceSize": {
+        "w": 800,
+        "h": 800
+      }
+    },
+    "Smoke Explosion_Frame_11": {
+      "frame": {
+        "x": 5338,
+        "y": 59,
+        "w": 593,
+        "h": 201
+      },
+      "rotated": false,
+      "trimmed": true,
+      "spriteSourceSize": {
+        "x": 142,
+        "y": 557,
+        "w": 593,
+        "h": 201
+      },
+      "sourceSize": {
+        "w": 800,
+        "h": 800
+      }
+    }
+  },
+  "meta": {
+    "app": "SpritePacker — Sprite Sheet Generator",
+    "version": "1.0",
+    "image": "spritesheet.png",
+    "format": "RGBA8888",
+    "size": {
+      "w": 5965,
+      "h": 260
+    },
+    "scale": "1"
+  }
+}
