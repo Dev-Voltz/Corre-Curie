@@ -1,7 +1,7 @@
 'use strict';
 
 
-// CONFIGURAÇÕES GERAIS
+// CONFIGURAÇÕES GERAIS //
 
 const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 540;
@@ -14,7 +14,7 @@ const JUMP_SPEED = 520;
 
 const DAMAGE_INVULNERABILITY_MS = 1000;
 
-// FUNÇÕES AUXILIARES
+// FUNÇÕES AUXILIARES //
 
 // Criação de texturas retangulares temporárias.
 function createRectangleTexture(scene, key, width, height, color) {
@@ -28,7 +28,7 @@ function createRectangleTexture(scene, key, width, height, color) {
 }
 
 
-// CENA PRINCIPAL
+// CENA PRINCIPAL //
 
 class PrototypeScene extends Phaser.Scene {
 
@@ -36,7 +36,7 @@ class PrototypeScene extends Phaser.Scene {
     super('PrototypeScene');
   }
 
-  // CARREGAMENTO DE RECURSOS
+  // CARREGAMENTO DE RECURSOS //
 
   preload() {
     this.load.spritesheet('life-hearts', 'assets/hearts.png', {
@@ -69,14 +69,14 @@ class PrototypeScene extends Phaser.Scene {
 
   create() {
 
-    // PREPARAÇÃO DAS TEXTURAS
+    // PREPARAÇÃO DAS TEXTURAS //
 
     // Texturas temporárias feitas pelo próprio Phaser.
     createRectangleTexture(this, 'platform-placeholder', 180, 24, 0x438a5e);
     createRectangleTexture(this, 'ground-placeholder', 600, 40, 0x315c42);
+    createSlimePlaceholderTexture(this);
 
-
-    // CRIAÇÃO DO CHÃO E DAS PLATAFORMAS
+    // CRIAÇÃO DO CHÃO E DAS PLATAFORMAS //
 
     // O chão e as plataformas são estáticos.
     this.platforms = this.physics.add.staticGroup();
@@ -89,8 +89,7 @@ class PrototypeScene extends Phaser.Scene {
     // Posições das plataformas elevadas.
     const platformPositions = [
       [350, 430],
-      [560, 380],
-      [800, 440],
+      [630, 350],
       [1040, 400],
       [1260, 350],
       [1500, 430],
@@ -106,12 +105,49 @@ class PrototypeScene extends Phaser.Scene {
       this.platforms.create(x, y, 'platform-placeholder');
     }
 
+    // CRIAÇÃO DA TEXTURA TEMPORÁRIA DO SLIME
 
-    // CRIAÇÃO DA MARIE
+    function createSlimePlaceholderTexture(scene) {
+
+      const graphics = scene.make.graphics({
+        x: 0,
+        y: 0,
+        add: false
+      });
+
+      // Corpo principal da gosma.
+      graphics.fillStyle(0x16803b, 1);
+      graphics.fillEllipse(32, 34, 60, 28);
+
+      // Parte mais clara do corpo.
+      graphics.fillStyle(0x38d96b, 1);
+      graphics.fillEllipse(32, 30, 54, 24);
+
+      // Brilho na superfície.
+      graphics.fillStyle(0xb7ff77, 1);
+      graphics.fillEllipse(24, 25, 16, 6);
+
+      // Olhos.
+      graphics.fillStyle(0xffffff, 1);
+      graphics.fillCircle(23, 31, 5);
+      graphics.fillCircle(41, 31, 5);
+
+      // Pupilas.
+      graphics.fillStyle(0x102b16, 1);
+      graphics.fillCircle(24, 32, 2);
+      graphics.fillCircle(42, 32, 2);
+
+      // Gera a textura.
+      graphics.generateTexture('slime-placeholder', 64, 48);
+
+      graphics.destroy();
+    }
+
+    // CRIAÇÃO DA MARIE //
 
     this.player = this.physics.add.sprite(100, 450, 'marie-idle', 0);
 
-    // ANIMAÇÕES DA MARIE
+    // ANIMAÇÕES DA MARIE //
 
     // Correr e Parada
     this.anims.create({
@@ -177,7 +213,7 @@ class PrototypeScene extends Phaser.Scene {
 
     this.player.play('marie-idle');
 
-    // Vida / Corações
+    // Vida | Corações
     // Primeiro dano: 3 corações para 2.
     this.anims.create({
       key: 'heart-damage-3',
@@ -208,8 +244,9 @@ class PrototypeScene extends Phaser.Scene {
       repeat: 0
     });
 
-    // FÍSICA E COLISÕES
+    // FÍSICA E COLISÕES //
 
+    // PLAYER - MARIE //
     // Limites físicos do mundo.
     this.physics.world.setBounds(0, 0, WORLD_WIDTH, VIEW_HEIGHT);
 
@@ -229,7 +266,26 @@ class PrototypeScene extends Phaser.Scene {
     this.player.body.setMaxVelocityX(PLAYER_MAX_SPEED);
     this.player.body.setDragX(PLAYER_DRAG);
 
-    // CONFIGURAÇÃO DOS CONTROLES
+    // INIMIGO - SLIME //
+    this.slime = this.physics.add.sprite(1050,475,'slime-placeholder');
+
+    this.slime.setCollideWorldBounds(true);
+
+    this.slime.setBounce(0);
+
+    this.physics.add.collider(this.slime, this.platforms);
+
+    this.slimePatrol = {
+      minX: 780,
+      maxX: 1050,
+      speed: 70,
+      direction: 1
+    };
+
+    // Começa andando para a direita.
+    this.slime.setVelocityX(this.slimePatrol.speed);
+
+    // CONFIGURAÇÃO DOS CONTROLES //
 
     this.keys = this.input.keyboard.addKeys({
       left: Phaser.Input.Keyboard.KeyCodes.A,
@@ -238,7 +294,7 @@ class PrototypeScene extends Phaser.Scene {
       damageTest: Phaser.Input.Keyboard.KeyCodes.H
     });
 
-    // CONTROLES AO SAIR DA TELA CHEIA
+    // CONTROLES AO SAIR DA TELA CHEIA //
 
     this.scale.on('leavefullscreen', () => {
 
@@ -254,7 +310,7 @@ class PrototypeScene extends Phaser.Scene {
 
     });
 
-    // CONFIGURAÇÃO DA CÂMERA
+    // CONFIGURAÇÃO DA CÂMERA //
 
     // Limites de movimentação da câmera.
     this.cameras.main.setBounds(0, 0, WORLD_WIDTH, VIEW_HEIGHT);
@@ -262,7 +318,7 @@ class PrototypeScene extends Phaser.Scene {
     // A câmera acompanha o jogador horizontalmente.
     this.cameras.main.startFollow(this.player, true, 1, 0);
 
-    // ESTADOS DO PULO E ATERRISSAGEM
+    // ESTADOS DO PULO E ATERRISSAGEM //
     this.wasOnGround = false;
     this.ignoreInitialLanding = true;
     this.isLanding = false;
@@ -277,7 +333,7 @@ class PrototypeScene extends Phaser.Scene {
     });
 
 
-    // INTERFACE DO JOGO (HUD)
+    // INTERFACE DO JOGO (HUD) //
 
     // Instruções dos controles.
     this.add.text(16, 14, 'A / D: mover     ESPAÇO: pular', {
@@ -288,7 +344,7 @@ class PrototypeScene extends Phaser.Scene {
       padding: { x: 10, y: 8 }
     }).setScrollFactor(0);
 
-    // VIDA
+    // VIDA //
     this.lives = 3;
     this.isInvulnerable = false;
 
@@ -303,10 +359,10 @@ class PrototypeScene extends Phaser.Scene {
 
   }
 
-  // ATUALIZAÇÃO DA CENA
+  // ATUALIZAÇÃO DA CENA //
   update() {
 
-    // MOVIMENTAÇÃO HORIZONTAL
+    // MOVIMENTAÇÃO HORIZONTAL //
     if (this.keys.left.isDown) {
       this.player.body.setAccelerationX(-PLAYER_ACCELERATION);
       this.player.setFlipX(true);
@@ -317,18 +373,18 @@ class PrototypeScene extends Phaser.Scene {
       this.player.body.setAccelerationX(0);
     }
 
-    // VERIFICAÇÃO DO CHÃO
+    // VERIFICAÇÃO DO CHÃO //
     const isOnGround =
       this.player.body.blocked.down ||
       this.player.body.touching.down;
 
-    // PULO DO JOGADOR
+    // PULO DO JOGADOR //
     if (Phaser.Input.Keyboard.JustDown(this.keys.jump) && isOnGround) {
       this.isLanding = false;
       this.player.setVelocityY(-JUMP_SPEED);
     }
 
-    // DETECÇÃO DE ATERRISSAGEM
+    // DETECÇÃO DE ATERRISSAGEM //
     const justLanded =
       !this.wasOnGround &&
       isOnGround &&
@@ -349,7 +405,7 @@ class PrototypeScene extends Phaser.Scene {
     // Atualiza o estado do chão.
     this.wasOnGround = isOnGround;
 
-    // ANIMAÇÕES DE MOVIMENTAÇÃO
+    // ANIMAÇÕES DE MOVIMENTAÇÃO //
     const isMoving = Math.abs(this.player.body.velocity.x) > 10;
     const isGoingUp = this.player.body.velocity.y < 0;
     const isAirborne = !isOnGround || isGoingUp;
@@ -374,14 +430,30 @@ class PrototypeScene extends Phaser.Scene {
 
     }
 
-    // TESTE DE RECEBIMENTO DE DANO
+    // MOVIMENTAÇÃO DO SLIME
+      // Verifica se atingiu o limite direito e esquerdo.
+      if (this.slime.x >= this.slimePatrol.maxX) {
+        this.slimePatrol.direction = -1;
+      }else if (this.slime.x <= this.slimePatrol.minX) {
+        this.slimePatrol.direction = 1;
+      }
+
+      // Aplica a velocidade conforme a direção.
+      this.slime.setVelocityX(
+        this.slimePatrol.speed * this.slimePatrol.direction
+      );
+
+      // Vira o slime conforme a direção.
+      this.slime.setFlipX(this.slimePatrol.direction < 0);
+
+    // TESTE DE RECEBIMENTO DE DANO //
     if (Phaser.Input.Keyboard.JustDown(this.keys.damageTest)) {
       this.takeDamage();
     }
 
   }
 
-    // VIDA PT2
+    // VIDA PT2 //
 
     updateLifeHud() {
       const framesByLives = {
@@ -433,17 +505,17 @@ class PrototypeScene extends Phaser.Scene {
         this.isInvulnerable = false;
       });
 
-      // VERIFICAÇÃO DE DERROTA.
+      // VERIFICAÇÃO DE DERROTA. (BETA) //
       if (this.lives === 0) {
         console.log('Marie perdeu todas as vidas!');
       }
     }
 
-    // POEIRA NA ATERRISSAGEM
+    // POEIRA NA ATERRISSAGEM //
     createLandingDust() {
       const dust = this.add.sprite(
         this.player.x,
-        this.player.body.bottom,
+        this.player.body.bottom + 10,
         'landing-dust'
       );
       // Posiciona a poeira junto aos pés da Marie.
@@ -464,7 +536,7 @@ class PrototypeScene extends Phaser.Scene {
 }
 
 
-// CONFIGURAÇÃO DO PHASER
+// CONFIGURAÇÃO DO PHASER //
 
 const gameConfig = {
   type: Phaser.AUTO,
