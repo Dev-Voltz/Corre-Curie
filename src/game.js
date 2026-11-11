@@ -75,6 +75,8 @@ class PrototypeScene extends Phaser.Scene {
     createRectangleTexture(this, 'platform-placeholder', 180, 24, 0x438a5e);
     createRectangleTexture(this, 'ground-placeholder', 600, 40, 0x315c42);
     createSlimePlaceholderTexture(this);
+    createSlimePuddleTexture(this); 
+    createSlimeProjectileTexture(this);   
 
     // CRIAÇÃO DO CHÃO E DAS PLATAFORMAS //
 
@@ -106,7 +108,6 @@ class PrototypeScene extends Phaser.Scene {
     }
 
     // CRIAÇÃO DA TEXTURA TEMPORÁRIA DO SLIME
-
     function createSlimePlaceholderTexture(scene) {
 
       const graphics = scene.make.graphics({
@@ -143,12 +144,53 @@ class PrototypeScene extends Phaser.Scene {
       graphics.destroy();
     }
 
-    // CRIAÇÃO DA MARIE //
+    // CRIAÇÃO DA TEXTURA TEMPORÁRIA DA POÇA DE GOSMA
+    function createSlimePuddleTexture(scene) {
+      const graphics = scene.make.graphics({
+        x: 0,
+        y: 0,
+        add: false
+      });
 
+      // Corpo principal da poça.
+      graphics.fillStyle(0x16803b, 0.9);
+      graphics.fillEllipse(24, 8, 46, 14);
+      // Parte mais clara da gosma.
+      graphics.fillStyle(0x65e879, 0.9);
+      graphics.fillEllipse(22, 6, 25, 6);
+      // Pequenas bolhas.
+      graphics.fillStyle(0xb7ff77, 0.9);
+      graphics.fillCircle(9, 5, 3);
+      graphics.fillCircle(38, 7, 3);
+      graphics.generateTexture('slime-puddle', 48, 16);
+
+      graphics.destroy();
+    }
+
+    function createSlimeProjectileTexture(scene) {
+      const graphics = scene.make.graphics({
+        x: 0,
+        y: 0,
+        add: false
+      });
+
+      graphics.fillStyle(0x16803b, 1);
+      graphics.fillEllipse(12, 8, 22, 14);
+
+      graphics.fillStyle(0x65e879, 1);
+      graphics.fillEllipse(11, 6, 14, 7);
+
+      graphics.fillStyle(0xb7ff77, 1);
+      graphics.fillCircle(7, 5, 2);
+
+      graphics.generateTexture('slime-projectile', 24, 16);
+      graphics.destroy();
+    }
+
+    // CRIAÇÃO DA MARIE //
     this.player = this.physics.add.sprite(100, 450, 'marie-idle', 0);
 
     // ANIMAÇÕES DA MARIE //
-
     // Correr e Parada
     this.anims.create({
       key: 'marie-idle',
@@ -275,6 +317,60 @@ class PrototypeScene extends Phaser.Scene {
 
     this.physics.add.collider(this.slime, this.platforms);
 
+    // SISTEMA DE DANO POR CONTATO COM O SLIME
+    // Detecta quando Marie encosta no slime.
+    this.physics.add.overlap(
+      this.player,
+      this.slime,
+      this.handleSlimeContact,
+      null,
+      this
+    );
+
+    // SISTEMA DE POÇAS DE GOSMA DO SLIME
+    // Grupo que armazenará todas as poças criadas.
+    this.slimePuddles = this.physics.add.staticGroup();
+
+    // Primeiro intervalo para criação de uma poça.
+    this.nextPuddleTime = this.time.now + 1500;
+
+    // Detecta quando Marie encosta em alguma poça.
+    this.physics.add.overlap(
+      this.player,
+      this.slimePuddles,
+      this.handleSlimePuddleContact,
+      null,
+      this
+    );
+
+    // SISTEMA DO PROJÉTIL DO SLIME 
+    // Grupo de projéteis da gosma
+    this.slimeProjectiles = this.physics.add.group();
+
+    // Tecla temporária para testar o disparo
+    this.testSlimeShotKey = this.input.keyboard.addKey(
+      Phaser.Input.Keyboard.KeyCodes.J
+    );
+
+    // Colisão entre Marie e os projéteis
+    this.physics.add.overlap(
+      this.player,
+      this.slimeProjectiles,
+      this.handleSlimeProjectileContact,
+      null,
+      this
+    );
+
+    // Destruir projéteis ao atingir plataformas
+    this.physics.add.collider(
+      this.slimeProjectiles,
+      this.platforms,
+      this.destroySlimeProjectile,
+      null,
+      this
+    );
+
+    // Patrulha do Slime
     this.slimePatrol = {
       minX: 780,
       maxX: 1050,
@@ -291,7 +387,8 @@ class PrototypeScene extends Phaser.Scene {
       left: Phaser.Input.Keyboard.KeyCodes.A,
       right: Phaser.Input.Keyboard.KeyCodes.D,
       jump: Phaser.Input.Keyboard.KeyCodes.SPACE,
-      damageTest: Phaser.Input.Keyboard.KeyCodes.H
+      damageTest: Phaser.Input.Keyboard.KeyCodes.H,
+      parry: Phaser.Input.Keyboard.KeyCodes.K
     });
 
     // CONTROLES AO SAIR DA TELA CHEIA //
@@ -303,6 +400,7 @@ class PrototypeScene extends Phaser.Scene {
       this.keys.right.reset();
       this.keys.jump.reset();
       this.keys.damageTest.reset();
+      this.keys.parry.reset();
 
       // Interrompe a movimentação horizontal.
       this.player.body.setAccelerationX(0);
@@ -356,6 +454,9 @@ class PrototypeScene extends Phaser.Scene {
     this.lifeHud.setScrollFactor(0);
 
     this.updateLifeHud();
+
+    // SISTEMA DE PARRY
+    this.isParrying = false;
 
   }
 
@@ -446,15 +547,32 @@ class PrototypeScene extends Phaser.Scene {
       // Vira o slime conforme a direção.
       this.slime.setFlipX(this.slimePatrol.direction < 0);
 
+      // CRIAÇÃO PERIÓDICA DE POÇAS
+      if (
+        this.time.now >= this.nextPuddleTime &&
+        this.slime.body.blocked.down
+      ) {
+        this.createSlimePuddle();
+        // Define quando a próxima poça poderá aparecer.
+        this.nextPuddleTime = this.time.now + 700;
+      }
+
     // TESTE DE RECEBIMENTO DE DANO //
     if (Phaser.Input.Keyboard.JustDown(this.keys.damageTest)) {
       this.takeDamage();
     }
 
+    if (Phaser.Input.Keyboard.JustDown(this.testSlimeShotKey)) {
+      this.shootSlimeProjectile();
+    }
+
+    if (Phaser.Input.Keyboard.JustDown(this.keys.parry)) {
+      this.activateParry();
+    }
+
   }
 
-    // VIDA PT2 //
-
+    // SISTEMA DE VIDA - PT2 //
     updateLifeHud() {
       const framesByLives = {
         3: 0,
@@ -505,7 +623,7 @@ class PrototypeScene extends Phaser.Scene {
         this.isInvulnerable = false;
       });
 
-      // VERIFICAÇÃO DE DERROTA. (BETA) //
+    // VERIFICAÇÃO DE DERROTA. (BETA) //
       if (this.lives === 0) {
         console.log('Marie perdeu todas as vidas!');
       }
@@ -531,6 +649,98 @@ class PrototypeScene extends Phaser.Scene {
         dust.destroy();
       });
 
+    }
+
+    // CRIAÇÃO DAS POÇAS DE GOSMA //
+    createSlimePuddle() {
+      // Cria a poça na posição atual do slime.
+      const puddle = this.slimePuddles.create(
+        this.slime.x,
+        this.slime.body.bottom - 4,
+        'slime-puddle'
+      );
+      // Remove a poça depois de 1,5 segundos.
+      this.time.delayedCall(1500, () => {
+        puddle.destroy();
+      });
+    }
+
+    shootSlimeProjectile() {
+      // Descobre em qual direção Marie está
+      const direction = this.player.x < this.slime.x ? -1 : 1;
+
+      // Cria o projétil diretamente no grupo
+      const projectile = this.slimeProjectiles.create(
+        this.slime.x + direction * 38,
+        this.slime.y - 3,
+        'slime-projectile'
+      );
+
+      // Desativa a gravidade do projétil
+      projectile.body.setAllowGravity(false);
+      // Define sua velocidade e direção
+      projectile.setVelocity(direction * 350, 0);
+      projectile.setDepth(this.slime.depth + 1);
+
+      // Remove o projétil após 1 segundos
+      this.time.delayedCall(1500, () => {
+        if (projectile.active) {
+          projectile.destroy();
+        }
+      });
+    }
+
+    // TIPOS DE DANOS DO SLIME
+    // Por contato
+    handleSlimeContact() {
+      this.takeDamage();
+    }
+
+    // Pela a gosma do chão
+    handleSlimePuddleContact() {
+      this.takeDamage();
+    }
+
+    // Por projétil
+    handleSlimeProjectileContact(player, projectile) {
+      // Evita processar novamente um projétil já refletido.
+      if (projectile.getData('isReflected')) {
+        return;
+      }
+      // Verifica se Marie acertou o parry.
+      if (this.isParrying) {
+        // Marca o projétil como refletido.
+        projectile.setData('isReflected', true);
+        // Inverte a direção horizontal do projétil.
+        projectile.setVelocityX(-projectile.body.velocity.x);
+        console.log('Projétil refletido!');
+        return;
+      }
+      // Se não houve parry, o projétil desaparece.
+      projectile.destroy();
+      // Marie recebe dano.
+      this.takeDamage();
+    }
+
+    destroySlimeProjectile(projectile) {
+      projectile.destroy();
+    }
+
+    // SISTEMA DE PARRY - PT2 //
+    activateParry() {
+      // Impede reativar o parry enquanto ele estiver ativo.
+      if (this.isParrying) {
+        return;
+      }
+
+      // Ativa a janela de defesa.
+      this.isParrying = true;
+      console.log('Parry ativado!');
+
+      // Desativa a defesa depois de 250 milissegundos.
+      this.time.delayedCall(90, () => {
+        this.isParrying = false;
+      });
     }
 
 }
