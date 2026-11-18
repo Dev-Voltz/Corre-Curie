@@ -370,12 +370,31 @@ class PrototypeScene extends Phaser.Scene {
       this
     );
 
+    // Detecta quando um projétil atinge o slime.
+      this.physics.add.overlap(
+        this.slime,
+        this.slimeProjectiles,
+        this.handleReflectedProjectileHit,
+        null,
+        this
+      );
+
     // Patrulha do Slime
     this.slimePatrol = {
       minX: 780,
       maxX: 1050,
       speed: 70,
       direction: 1
+    };
+
+    // CONFIGURAÇÃO DO ATAQUE DO SLIME
+    this.slimeAttack = {
+      range: 320,
+      verticalRange: 80,
+      windUp: 600,
+      cooldown: 1800,
+      isPreparing: false,
+      nextAttackTime: 0
     };
 
     // Começa andando para a direita.
@@ -532,6 +551,7 @@ class PrototypeScene extends Phaser.Scene {
     }
 
     // MOVIMENTAÇÃO DO SLIME
+    if (this.slime.active){
       // Verifica se atingiu o limite direito e esquerdo.
       if (this.slime.x >= this.slimePatrol.maxX) {
         this.slimePatrol.direction = -1;
@@ -556,6 +576,21 @@ class PrototypeScene extends Phaser.Scene {
         // Define quando a próxima poça poderá aparecer.
         this.nextPuddleTime = this.time.now + 700;
       }
+
+      // DETECÇÃO DA MARIE PARA INICIAR O ATAQUE
+      const distanceX = Math.abs(this.player.x - this.slime.x);
+      const distanceY = Math.abs(this.player.y - this.slime.y);
+
+      if (
+        distanceX <= this.slimeAttack.range &&
+        distanceY <= this.slimeAttack.verticalRange &&
+        !this.slimeAttack.isPreparing &&
+        this.time.now >= this.slimeAttack.nextAttackTime
+      ) {
+        this.prepareSlimeAttack();
+      }
+
+    }
 
     // TESTE DE RECEBIMENTO DE DANO //
     if (Phaser.Input.Keyboard.JustDown(this.keys.damageTest)) {
@@ -666,6 +701,11 @@ class PrototypeScene extends Phaser.Scene {
     }
 
     shootSlimeProjectile() {
+      // Verifica se o slime está vivo
+      if (!this.slime.active) {
+        return;
+      }
+
       // Descobre em qual direção Marie está
       const direction = this.player.x < this.slime.x ? -1 : 1;
 
@@ -688,6 +728,37 @@ class PrototypeScene extends Phaser.Scene {
           projectile.destroy();
         }
       });
+    }
+
+    // PREPARAÇÃO DO ATAQUE DO SLIME
+    prepareSlimeAttack() {
+      // Impede preparações duplicadas.
+      if (!this.slime.active || this.slimeAttack.isPreparing) {
+        return;
+      }
+
+      // Ativa o estado de preparação.
+      this.slimeAttack.isPreparing = true;
+      // Clareia o slime para avisar sobre o ataque.
+      this.slime.setTint(0xb7ff77);
+      // Aguarda o tempo de preparação.
+      this.time.delayedCall(this.slimeAttack.windUp, () => {
+
+        // Verifica se o slime ainda existe.
+        if (!this.slime.active) {
+          return;
+        }
+        // Retira o efeito visual.
+        this.slime.clearTint();
+        // Finaliza a preparação.
+        this.slimeAttack.isPreparing = false;
+        // Define o tempo para o próximo ataque.
+        this.slimeAttack.nextAttackTime =
+          this.time.now + this.slimeAttack.cooldown;
+        // Dispara o projétil.
+        this.shootSlimeProjectile();
+      });
+
     }
 
     // TIPOS DE DANOS DO SLIME
@@ -741,6 +812,23 @@ class PrototypeScene extends Phaser.Scene {
       this.time.delayedCall(90, () => {
         this.isParrying = false;
       });
+    }
+
+    // DANO CAUSADO PELO PROJÉTIL REFLETIDO
+    handleReflectedProjectileHit(slime, projectile) {
+
+      // Só permite derrotar o slime com projéteis refletidos.
+      if (!projectile.getData('isReflected')) {
+        return;
+      }
+
+      // Remove o projétil.
+      projectile.destroy();
+
+      // Remove o slime.
+      slime.destroy();
+
+      console.log('Slime derrotado!');
     }
 
 }
