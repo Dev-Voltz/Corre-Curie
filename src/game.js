@@ -76,7 +76,9 @@ class PrototypeScene extends Phaser.Scene {
     createRectangleTexture(this, 'ground-placeholder', 600, 40, 0x315c42);
     createSlimePlaceholderTexture(this);
     createSlimePuddleTexture(this); 
-    createSlimeProjectileTexture(this);   
+    createSlimeProjectileTexture(this);
+    createBottlePlaceholderTexture(this); 
+    createBottleDropTexture(this); 
 
     // CRIAÇÃO DO CHÃO E DAS PLATAFORMAS //
 
@@ -184,6 +186,65 @@ class PrototypeScene extends Phaser.Scene {
       graphics.fillCircle(7, 5, 2);
 
       graphics.generateTexture('slime-projectile', 24, 16);
+      graphics.destroy();
+    }
+
+    // CRIAÇÃO DA TEXTURA TEMPORÁRIA DO FRASCO
+    function createBottlePlaceholderTexture(scene) {
+      const graphics = scene.make.graphics({
+        x: 0,
+        y: 0,
+        add: false
+      });
+
+      // Silhueta externa do vidro.
+      graphics.fillStyle(0x164e36, 1);
+      graphics.fillEllipse(28, 45, 52, 42);
+      graphics.fillRect(18, 8, 20, 29);
+
+      // Parte interna do vidro.
+      graphics.fillStyle(0x8bd5b4, 0.8);
+      graphics.fillEllipse(28, 45, 44, 34);
+      graphics.fillRect(21, 10, 14, 25);
+
+      // Solução verde dentro do frasco.
+      graphics.fillStyle(0x39b54a, 1);
+      graphics.fillEllipse(28, 51, 38, 20);
+
+      // Pequenas bolhas da solução.
+      graphics.fillStyle(0xc9ff88, 1);
+      graphics.fillCircle(21, 45, 3);
+      graphics.fillCircle(31, 39, 2);
+      graphics.fillCircle(36, 49, 2);
+
+      // Reflexo no vidro.
+      graphics.fillStyle(0xe5fff0, 0.85);
+      graphics.fillRect(10, 37, 3, 12);
+
+      // Rolha do frasco.
+      graphics.fillStyle(0x6b4428, 1);
+      graphics.fillRect(17, 3, 22, 7);
+
+      // Gera a textura.
+      graphics.generateTexture('bottle-placeholder', 56, 68);
+
+      graphics.destroy();
+    }
+
+    // CRIAÇÃO DA TEXTURA TEMPORÁRIA DO RESPINGO
+    function createBottleDropTexture(scene) {
+      const graphics = scene.make.graphics({
+        x: 0,
+        y: 0,
+        add: false
+      });
+      // Corpo principal do respingo.
+      graphics.fillStyle(0x39b54a, 1);
+      graphics.fillEllipse(6, 8, 10, 14);
+      // Região mais clara.
+      graphics.fillStyle(0xb7ff77, 1);
+      graphics.fillEllipse(5, 5, 5, 5);
+      graphics.generateTexture('bottle-drop', 12, 16);
       graphics.destroy();
     }
 
@@ -316,6 +377,40 @@ class PrototypeScene extends Phaser.Scene {
     this.slime.setBounce(0);
 
     this.physics.add.collider(this.slime, this.platforms);
+
+    // INIMIGO 2 - FRASCO //
+    this.bottle = this.physics.add.staticSprite(
+      1800,
+      470,
+      'bottle-placeholder'
+    );
+
+    // CONFIGURAÇÃO DO ATAQUE DO FRASCO
+    this.bottleAttack = {
+      range: 300,
+      isDetecting: false
+    };
+
+    // SISTEMA DE RESPINGOS DO FRASCO
+    // Grupo que armazenará os respingos.
+    this.bottleDrops = this.physics.add.group();
+
+    // Colisão dos respingos com o chão e plataformas.
+    this.physics.add.collider(
+      this.bottleDrops,
+      this.platforms,
+      this.handleBottleDropGround,
+      this.shouldBottleDropCollide,
+      this
+    );
+    // Detecta quando Marie encosta em um respingo.
+    this.physics.add.overlap(
+      this.player,
+      this.bottleDrops,
+      this.handleBottleDropPlayer,
+      null,
+      this
+    );
 
     // SISTEMA DE DANO POR CONTATO COM O SLIME
     // Detecta quando Marie encosta no slime.
@@ -577,7 +672,7 @@ class PrototypeScene extends Phaser.Scene {
         this.nextPuddleTime = this.time.now + 700;
       }
 
-      // DETECÇÃO DA MARIE PARA INICIAR O ATAQUE
+      // DETECÇÃO DA MARIE PARA INICIAR O ATAQUE DO SLIME
       const distanceX = Math.abs(this.player.x - this.slime.x);
       const distanceY = Math.abs(this.player.y - this.slime.y);
 
@@ -590,6 +685,19 @@ class PrototypeScene extends Phaser.Scene {
         this.prepareSlimeAttack();
       }
 
+    }
+
+    // DETECÇÃO DA MARIE PELO FRASCO
+    const distanceX = Math.abs(this.player.x - this.bottle.x);
+    const isPlayerInRange = distanceX <= this.bottleAttack.range;
+
+    // Marie entrou no alcance.
+    if (isPlayerInRange && !this.bottleAttack.isDetecting) {
+      console.log('Frasco detectou Marie!');
+      this.bottleAttack.isDetecting = true;
+    }else if (!isPlayerInRange && this.bottleAttack.isDetecting) {
+      console.log('Marie saiu do alcance do frasco.');
+      this.bottleAttack.isDetecting = false;
     }
 
     // TESTE DE RECEBIMENTO DE DANO //
@@ -808,8 +916,8 @@ class PrototypeScene extends Phaser.Scene {
       this.isParrying = true;
       console.log('Parry ativado!');
 
-      // Desativa a defesa depois de 250 milissegundos.
-      this.time.delayedCall(90, () => {
+      // Desativa a defesa depois de 100 milissegundos.
+      this.time.delayedCall(100, () => {
         this.isParrying = false;
       });
     }
