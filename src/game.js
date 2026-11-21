@@ -97,7 +97,7 @@ class PrototypeScene extends Phaser.Scene {
       [1040, 400],
       [1260, 350],
       [1500, 430],
-      [1730, 390],
+      [1740, 390],
       [1950, 440],
       [2190, 390],
       [2410, 350],
@@ -412,6 +412,7 @@ class PrototypeScene extends Phaser.Scene {
       this
     );
 
+
     // SISTEMA DE DANO POR CONTATO COM O SLIME
     // Detecta quando Marie encosta no slime.
     this.physics.add.overlap(
@@ -442,9 +443,14 @@ class PrototypeScene extends Phaser.Scene {
     // Grupo de projéteis da gosma
     this.slimeProjectiles = this.physics.add.group();
 
-    // Tecla temporária para testar o disparo
+    // Tecla temporária para testar o disparo do slime
     this.testSlimeShotKey = this.input.keyboard.addKey(
       Phaser.Input.Keyboard.KeyCodes.J
+    );
+
+    // Tecla temporária para testar o disparo do frasco
+    this.testBottleDropKey = this.input.keyboard.addKey(
+      Phaser.Input.Keyboard.KeyCodes.L
     );
 
     // Colisão entre Marie e os projéteis
@@ -515,6 +521,7 @@ class PrototypeScene extends Phaser.Scene {
       this.keys.jump.reset();
       this.keys.damageTest.reset();
       this.keys.parry.reset();
+      this.testBottleDropKey.reset();
 
       // Interrompe a movimentação horizontal.
       this.player.body.setAccelerationX(0);
@@ -709,6 +716,10 @@ class PrototypeScene extends Phaser.Scene {
       this.shootSlimeProjectile();
     }
 
+    if (Phaser.Input.Keyboard.JustDown(this.testBottleDropKey)) {
+      this.launchBottleTestDrop();
+    }
+
     if (Phaser.Input.Keyboard.JustDown(this.keys.parry)) {
       this.activateParry();
     }
@@ -744,7 +755,7 @@ class PrototypeScene extends Phaser.Scene {
       const animationKey = damageAnimations[livesBeforeDamage];
       this.lifeHud.play(animationKey);
 
-      // SISTEMA DE INVULNERABILIDADE.
+      // SISTEMA DE INVULNERABILIDADE. //
       this.isInvulnerable = true;
 
       // Efeito visual de piscar da personagem.
@@ -937,6 +948,50 @@ class PrototypeScene extends Phaser.Scene {
       slime.destroy();
 
       console.log('Slime derrotado!');
+    }
+
+    // VERIFICAÇÕES - ATAQUE DO FRASCO //
+    // VERIFICA SE O RESPINGO ESTÁ CAINDO.
+    shouldBottleDropCollide(drop) {
+      return drop.body.velocity.y > 0;
+    }
+
+    // RESPINGO ATINGIU O CHÃO OU UMA PLATAFORMA.
+    handleBottleDropGround(drop) {
+      if (!drop.active) {
+        return;
+      }
+      drop.destroy();
+      console.log('Respingo atingiu o chão!');
+    }
+
+    // RESPINGO ATINGIU MARIE.
+    handleBottleDropPlayer(player, drop) {
+      if (!drop.active) {
+        return;
+      }
+      drop.destroy();
+      this.takeDamage();
+    }
+
+    // FUNÇÕES TESTES //
+    // LANÇAMENTO DE UM RESPINGO DE TESTE.
+    launchBottleTestDrop() {
+      // Verifica se o frasco existe.
+      if (!this.bottle.active) {
+        return;
+      }
+      // Cria o respingo próximo à abertura do frasco.
+      const drop = this.bottleDrops.create(
+        this.bottle.x,
+        this.bottle.y - 28,
+        'bottle-drop'
+      );
+      // Permite que a gravidade atue sobre ele.
+      drop.body.setAllowGravity(true);
+      // Lança o respingo para cima e para a direita.
+      drop.setVelocity(180, -420);
+      drop.setDepth(this.bottle.depth + 1);
     }
 
 }
