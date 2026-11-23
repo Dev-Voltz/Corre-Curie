@@ -97,8 +97,6 @@ class PrototypeScene extends Phaser.Scene {
       [1040, 400],
       [1260, 350],
       [1500, 430],
-      [1740, 390],
-      [1950, 440],
       [2190, 390],
       [2410, 350],
       [2670, 430]
@@ -381,14 +379,19 @@ class PrototypeScene extends Phaser.Scene {
     // INIMIGO 2 - FRASCO //
     this.bottle = this.physics.add.staticSprite(
       1800,
-      470,
+      468,
       'bottle-placeholder'
     );
 
     // CONFIGURAÇÃO DO ATAQUE DO FRASCO
     this.bottleAttack = {
-      range: 300,
-      isDetecting: false
+      range: 265,
+      isDetecting: false,
+      dropsPerSide: 3,
+      initialVelocityY: -520,
+      minDropDistance: 40,
+      cooldown: 1500,
+      nextAttackTime: 0
     };
 
     // SISTEMA DE RESPINGOS DO FRASCO
@@ -396,13 +399,15 @@ class PrototypeScene extends Phaser.Scene {
     this.bottleDrops = this.physics.add.group();
 
     // Colisão dos respingos com o chão e plataformas.
-    this.physics.add.collider(
+    // DETECTA QUANDO OS RESPINGOS ATINGEM O CHÃO OU PLATAFORMAS.
+    this.physics.add.overlap(
       this.bottleDrops,
       this.platforms,
       this.handleBottleDropGround,
       this.shouldBottleDropCollide,
       this
     );
+
     // Detecta quando Marie encosta em um respingo.
     this.physics.add.overlap(
       this.player,
@@ -442,16 +447,6 @@ class PrototypeScene extends Phaser.Scene {
     // SISTEMA DO PROJÉTIL DO SLIME 
     // Grupo de projéteis da gosma
     this.slimeProjectiles = this.physics.add.group();
-
-    // Tecla temporária para testar o disparo do slime
-    this.testSlimeShotKey = this.input.keyboard.addKey(
-      Phaser.Input.Keyboard.KeyCodes.J
-    );
-
-    // Tecla temporária para testar o disparo do frasco
-    this.testBottleDropKey = this.input.keyboard.addKey(
-      Phaser.Input.Keyboard.KeyCodes.L
-    );
 
     // Colisão entre Marie e os projéteis
     this.physics.add.overlap(
@@ -507,7 +502,6 @@ class PrototypeScene extends Phaser.Scene {
       left: Phaser.Input.Keyboard.KeyCodes.A,
       right: Phaser.Input.Keyboard.KeyCodes.D,
       jump: Phaser.Input.Keyboard.KeyCodes.SPACE,
-      damageTest: Phaser.Input.Keyboard.KeyCodes.H,
       parry: Phaser.Input.Keyboard.KeyCodes.K
     });
 
@@ -519,9 +513,7 @@ class PrototypeScene extends Phaser.Scene {
       this.keys.left.reset();
       this.keys.right.reset();
       this.keys.jump.reset();
-      this.keys.damageTest.reset();
       this.keys.parry.reset();
-      this.testBottleDropKey.reset();
 
       // Interrompe a movimentação horizontal.
       this.player.body.setAccelerationX(0);
@@ -579,10 +571,26 @@ class PrototypeScene extends Phaser.Scene {
     // SISTEMA DE PARRY
     this.isParrying = false;
 
+    // SISTEMA DA MÁQUINA FINAL
+    this.machineSystem = new window.MachineSystem(this, {
+      x: WORLD_WIDTH - 250,
+      y: 434,
+      interactionRange: 110,
+      interactionVerticalRange: 95
+    });
+
   }
 
   // ATUALIZAÇÃO DA CENA //
-  update() {
+  update(time, delta) {
+
+    // ATUALIZAÇÃO DA MÁQUINA FINAL
+    this.machineSystem.update(delta);
+    // Impede os controles de Marie durante o puzzle
+    // e depois da conclusão da fase.
+    if (this.machineSystem.blocksPlayerControls) {
+      return;
+    }
 
     // MOVIMENTAÇÃO HORIZONTAL //
     if (this.keys.left.isDown) {
@@ -707,19 +715,19 @@ class PrototypeScene extends Phaser.Scene {
       this.bottleAttack.isDetecting = false;
     }
 
-    // TESTE DE RECEBIMENTO DE DANO //
-    if (Phaser.Input.Keyboard.JustDown(this.keys.damageTest)) {
-      this.takeDamage();
+    // ATAQUE AUTOMÁTICO DO FRASCO
+    if (
+      this.bottleAttack.isDetecting &&
+      this.time.now >= this.bottleAttack.nextAttackTime
+    ) {
+      // Lança os seis respingos.
+      this.launchBottleAttack();
+      // Define quando poderá realizar outro ataque.
+      this.bottleAttack.nextAttackTime =
+        this.time.now + this.bottleAttack.cooldown;
     }
 
-    if (Phaser.Input.Keyboard.JustDown(this.testSlimeShotKey)) {
-      this.shootSlimeProjectile();
-    }
-
-    if (Phaser.Input.Keyboard.JustDown(this.testBottleDropKey)) {
-      this.launchBottleTestDrop();
-    }
-
+    // ATIVAÇÃO DA TECLA DE PARRY //
     if (Phaser.Input.Keyboard.JustDown(this.keys.parry)) {
       this.activateParry();
     }
@@ -953,16 +961,16 @@ class PrototypeScene extends Phaser.Scene {
     // VERIFICAÇÕES - ATAQUE DO FRASCO //
     // VERIFICA SE O RESPINGO ESTÁ CAINDO.
     shouldBottleDropCollide(drop) {
-      return drop.body.velocity.y > 0;
+      return drop.active && drop.body.velocity.y > 0;
     }
 
     // RESPINGO ATINGIU O CHÃO OU UMA PLATAFORMA.
-    handleBottleDropGround(drop) {
+    handleBottleDropGround(drop, platform) {
       if (!drop.active) {
         return;
       }
       drop.destroy();
-      console.log('Respingo atingiu o chão!');
+      console.log('Respingo atingiu uma superfície!');
     }
 
     // RESPINGO ATINGIU MARIE.
@@ -975,23 +983,76 @@ class PrototypeScene extends Phaser.Scene {
     }
 
     // FUNÇÕES TESTES //
-    // LANÇAMENTO DE UM RESPINGO DE TESTE.
-    launchBottleTestDrop() {
+    // LANÇAMENTO DOS RESPINGOS DO FRASCO
+    launchBottleAttack() {
       // Verifica se o frasco existe.
       if (!this.bottle.active) {
         return;
       }
-      // Cria o respingo próximo à abertura do frasco.
-      const drop = this.bottleDrops.create(
-        this.bottle.x,
-        this.bottle.y - 28,
-        'bottle-drop'
-      );
-      // Permite que a gravidade atue sobre ele.
-      drop.body.setAllowGravity(true);
-      // Lança o respingo para cima e para a direita.
-      drop.setVelocity(180, -420);
-      drop.setDepth(this.bottle.depth + 1);
+
+      // Posição inicial dos respingos.
+      const startY = this.bottle.y - 28;
+      // Altura superior do chão.
+      const groundTopY = 501;
+      // Metade da altura do corpo físico do respingo.
+      const dropHalfHeight = 8;
+      // Posição central do respingo quando tocar o chão.
+      const landingY = groundTopY - dropHalfHeight;
+      // Gravidade configurada no jogo.
+      const gravityY = this.physics.world.gravity.y;
+      // Velocidade inicial para cima.
+      const initialVelocityY = this.bottleAttack.initialVelocityY;
+      // Distância vertical entre o lançamento e a queda.
+      const verticalDistance = landingY - startY;
+
+      // Calcula quanto tempo o respingo levará para atingir o chão.
+      const flightTime = (
+        -initialVelocityY +
+        Math.sqrt(
+          initialVelocityY ** 2 +
+          2 * gravityY * verticalDistance
+        )
+      ) / gravityY;
+
+      // Lança três respingos para cada lado.
+      const directions = [-1, 1];
+      for (const direction of directions) {
+        for (let i = 0; i < this.bottleAttack.dropsPerSide; i++) {
+          // Sorteia a distância de queda dentro da área permitida.
+          const distance = Phaser.Math.FloatBetween(
+            this.bottleAttack.minDropDistance,
+            this.bottleAttack.range
+          );
+
+          // Define a posição horizontal onde o respingo deverá cair.
+          const targetX = this.bottle.x + direction * distance;
+          // Pequena variação na posição inicial.
+          const spawnX = this.bottle.x + Phaser.Math.FloatBetween(-3, 3);
+
+          // Cria o respingo.
+          const drop = this.bottleDrops.create(
+            spawnX,
+            startY,
+            'bottle-drop'
+          );
+
+          // Identificação temporária para diagnóstico.
+          const side = direction === -1 ? 'Esquerda' : 'Direita';
+          drop.setData('debugId', `${side}-${i + 1}`);
+          drop.setData('debugOverlapLogged', false);
+
+          // Permite a ação da gravidade.
+          drop.body.setAllowGravity(true);
+          // Calcula a velocidade horizontal necessária.
+          const velocityX = (targetX - spawnX) / flightTime;
+          // Aplica as velocidades.
+          drop.setVelocity(velocityX, initialVelocityY);
+          // Desenha o respingo acima do frasco.
+          drop.setDepth(this.bottle.depth + 1);
+        }
+      }
+      console.log('Frasco lançou seis respingos!');
+
     }
 
 }
