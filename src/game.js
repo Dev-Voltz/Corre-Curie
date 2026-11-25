@@ -27,6 +27,358 @@ function createRectangleTexture(scene, key, width, height, color) {
   graphics.destroy();
 }
 
+// CENA DE INTRODUÇÃO //
+
+// CONFIGURAÇÃO DO BOTÃO JOGAR //
+
+const PLAY_BUTTON_Y = VIEW_HEIGHT * 0.65;
+const PLAY_BUTTON_SCALE = 0.1;
+
+// CONFIGURAÇÃO DA INTRODUÇÃO //
+
+// Corrida da personagem.
+const RUN_START_X = -100;
+const RUN_END_X = VIEW_WIDTH + 100;
+const RUN_DURATION = 3500;
+
+// Queda das letras e animação dos ornamentos.
+const LETTER_FALL_DURATION = 800;
+const ORNAMENT_FRAME_RATE = 10;
+
+// Letras do título e o x do centro de cada uma (posição original na imagem).
+const TITLE_LETTERS = [
+  { key: '01', x: 150 },
+  { key: '02', x: 232 },
+  { key: '03', x: 298 },
+  { key: '04', x: 358 },
+  { key: '05', x: 416 },
+  { key: '06', x: 522 },
+  { key: '07', x: 604 },
+  { key: '08', x: 670 },
+  { key: '09', x: 730 },
+  { key: '10', x: 776 },
+  { key: '11', x: 824 }
+];
+
+// Fonte da mensagem "Pressione qualquer tecla".
+const PRESS_KEY_FONT = '"Pixelify Sans", Arial, sans-serif';
+
+// Brilho (névoa branca) atrás do botão Jogar.
+const GLOW_WIDTH = 140;      // largura em pixels
+const GLOW_HEIGHT = 70;     // altura em pixels
+const GLOW_MAX_ALPHA = 0.20; // opacidade máxima ao passar o mouse
+const GLOW_FADE_MS = 300;    // duração da transição
+
+class IntroScene extends Phaser.Scene {
+
+  constructor() {
+    super('IntroScene');
+  }
+
+  preload() {
+    this.load.spritesheet('intro-run', 'assets/run_spritesheet.png', {
+      frameWidth: 32,
+      frameHeight: 32
+    });
+
+    this.load.atlas('titulo', 'assets/titulo.png', 'assets/titulo.json');
+
+    this.load.spritesheet('play-button', 'assets/playbutton_spritesheet.png', {
+      frameWidth: 1774,
+      frameHeight: 887
+    });
+  }
+
+  create() {
+    // Fundo preto.
+    this.cameras.main.setBackgroundColor('#000000');
+
+    // Garante que a fonte já esteja carregada quando a mensagem aparecer.
+    document.fonts.load('28px ' + PRESS_KEY_FONT);
+
+    // Deixa o container preto também (cobre as faixas fora do canvas).
+    const container = document.getElementById('game-container');
+    container.classList.add('intro-active');
+
+    // Animação de corrida da personagem.
+    this.anims.create({
+      key: 'intro-run',
+      frames: this.anims.generateFrameNumbers('intro-run', {
+        start: 0,
+        end: 5
+      }),
+      frameRate: 12,
+      repeat: -1
+    });
+
+    // Começa fora da tela, à esquerda.
+    const runner = this.add.sprite(RUN_START_X, VIEW_HEIGHT / 2, 'intro-run');
+    runner.setScale(4);
+    runner.setDepth(10); // passa na frente das letras
+    runner.play('intro-run');
+
+    // Atravessa a tela da esquerda para a direita e sai.
+    this.tweens.add({
+      targets: runner,
+      x: RUN_END_X,
+      duration: RUN_DURATION,
+      ease: 'Linear',
+
+      onComplete: () => {
+        runner.destroy();
+      }
+    });
+
+    // Animação dos ornamentos (quadros 01 a 08 do atlas).
+    this.anims.create({
+      key: 'title-ornaments',
+      frames: this.anims.generateFrameNames('titulo', {
+        prefix: 'ornamento_',
+        start: 1,
+        end: 8,
+        zeroPad: 2
+      }),
+      frameRate: ORNAMENT_FRAME_RATE,
+      repeat: 0
+    });
+
+    // Animação do botão Jogar (hover).
+    this.anims.create({
+      key: 'play-button-hover',
+      frames: this.anims.generateFrameNumbers('play-button', {
+        start: 0,
+        end: 5
+      }),
+      frameRate: 30,
+      repeat: 0
+    });
+
+    // Cria o título: as letras caem conforme a personagem passa.
+    this.createTitle();
+  }
+
+  // TÍTULO: LETRAS CAINDO //
+  createTitle() {
+    // Todas as peças ficam num container no centro da tela.
+    // Cada peça é posicionada em (0, 0) e o atlas a coloca no lugar original.
+    const title = this.add.container(VIEW_WIDTH / 2, VIEW_HEIGHT / 2);
+
+    let fallen = 0;
+
+    TITLE_LETTERS.forEach(({ key, x }) => {
+      // Começa acima da tela.
+      const letter = this.add.image(0, -VIEW_HEIGHT, 'titulo', key);
+      title.add(letter);
+
+      // A letra cai quando a personagem chega na posição dela.
+      const delay =
+        ((x - RUN_START_X) / (RUN_END_X - RUN_START_X)) * RUN_DURATION;
+
+      this.tweens.add({
+        targets: letter,
+        y: 0,
+        delay: delay,
+        duration: LETTER_FALL_DURATION,
+        ease: 'Bounce.easeOut',
+
+        onComplete: () => {
+          fallen++;
+
+          // Quando a última letra cair, começam os ornamentos.
+          if (fallen === TITLE_LETTERS.length) {
+            this.playOrnaments(title);
+          }
+        }
+      });
+    });
+  }
+
+  // ORNAMENTOS //
+  playOrnaments(title) {
+    const ornaments = this.add.sprite(0, 0, 'titulo', 'ornamento_01');
+    title.add(ornaments);
+
+    ornaments.play('title-ornaments');
+
+    // Quando a animação terminar, aparece o símbolo.
+    ornaments.once('animationcomplete', () => {
+      this.showSymbol(title);
+    });
+  }
+
+  // SÍMBOLO //
+  showSymbol(title) {
+    const symbol = this.add.image(0, 0, 'titulo', 'simbolo_01');
+    symbol.setAlpha(0);
+    title.add(symbol);
+
+    // Transição de opacidade.
+    this.tweens.add({
+      targets: symbol,
+      alpha: 1,
+      duration: 1000,
+      ease: 'Linear',
+
+      onComplete: () => {
+        // Só agora aparece a mensagem.
+        this.showPressKeyText(title);
+      }
+    });
+  }
+
+  // MENSAGEM "PRESSIONE QUALQUER TECLA" //
+  showPressKeyText(title) {
+    const message = this.add.text(
+      VIEW_WIDTH / 2,
+      VIEW_HEIGHT - 50,
+      'Pressione qualquer tecla para continuar',
+      {
+        fontFamily: PRESS_KEY_FONT,
+        fontSize: '28px',
+        color: '#ffffff'
+      }
+    );
+
+    message.setOrigin(0.5);
+    message.setAlpha(0);
+
+    // Transição de opacidade: aparece gradualmente.
+    this.tweens.add({
+      targets: message,
+      alpha: 1,
+      duration: 1000,
+      ease: 'Linear'
+    });
+
+    // Espera o jogador pressionar qualquer tecla (apenas uma vez).
+    this.input.keyboard.once('keydown', () => {
+      this.leaveTitleScreen(title, message);
+    });
+  }
+
+  // SAÍDA DA MENSAGEM E REDUÇÃO DA IMAGEM //
+  leaveTitleScreen(title, message) {
+    // O botão aparece junto com o início da redução da imagem.
+    this.showPlayButton();
+
+    // Interrompe o fade-in caso ainda esteja acontecendo.
+    this.tweens.killTweensOf(message);
+
+    // O texto desaparece.
+    this.tweens.add({
+      targets: message,
+      alpha: 0,
+      duration: 400,
+      ease: 'Linear'
+    });
+
+    // A imagem diminui e sobe para o 2º quarto da tela
+    // (centro da faixa entre 1/4 e 2/4 da altura = 3/8).
+    this.tweens.add({
+      targets: title,
+      scale: 0.5,
+      y: VIEW_HEIGHT * 2 / 8,
+      duration: 1000,
+      ease: 'Cubic.easeInOut'
+    });
+  }
+
+  // TEXTURA DO BRILHO //
+  createGlowTexture() {
+    if (this.textures.exists('play-glow')) {
+      return;
+    }
+
+    const size = 256;
+    const texture = this.textures.createCanvas('play-glow', size, size);
+    const ctx = texture.getContext();
+
+    // Gradiente circular: branco no centro, transparente nas bordas.
+    const gradient = ctx.createRadialGradient(
+      size / 2, size / 2, 0,
+      size / 2, size / 2, size / 2
+    );
+    gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    gradient.addColorStop(0.4, 'rgba(255, 255, 255, 0.4)');
+    gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, size, size);
+    texture.refresh();
+
+    // O jogo usa pixelArt (filtro "nearest"), que deixaria o degradê em blocos.
+    texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  }
+
+  // BOTÃO JOGAR //
+  showPlayButton() {
+    // Brilho atrás do botão (criado antes, para ficar por baixo).
+    this.createGlowTexture();
+
+    const glow = this.add.image(VIEW_WIDTH / 2, PLAY_BUTTON_Y, 'play-glow');
+    glow.setDisplaySize(GLOW_WIDTH, GLOW_HEIGHT);
+    glow.setAlpha(0);
+
+    const button = this.add.sprite(
+      VIEW_WIDTH / 2,
+      PLAY_BUTTON_Y,
+      'play-button',
+      0
+    );
+
+    button.setScale(PLAY_BUTTON_SCALE);
+    button.setAlpha(0);
+
+    // Transição de opacidade: aparece gradualmente.
+    this.tweens.add({
+      targets: button,
+      alpha: 1,
+      duration: 1000,
+      ease: 'Linear',
+
+      onComplete: () => {
+        // Só reage ao mouse depois de estar visível.
+        button.setInteractive({ useHandCursor: true });
+      }
+    });
+
+    // Mouse entra: animação normal + brilho aparece.
+    // Se a animação de saída ainda estiver rodando, apenas inverte o sentido.
+    button.on('pointerover', () => {
+      this.tweens.killTweensOf(glow);
+      this.tweens.add({
+        targets: glow,
+        alpha: GLOW_MAX_ALPHA,
+        duration: GLOW_FADE_MS,
+        ease: 'Linear'
+      });
+
+      if (button.anims.isPlaying) {
+        button.anims.reverse();
+      } else {
+        button.play('play-button-hover');
+      }
+    });
+
+    // Mouse sai: animação ao contrário + brilho desaparece.
+    button.on('pointerout', () => {
+      this.tweens.killTweensOf(glow);
+      this.tweens.add({
+        targets: glow,
+        alpha: 0,
+        duration: GLOW_FADE_MS,
+        ease: 'Linear'
+      });
+
+      if (button.anims.isPlaying) {
+        button.anims.reverse();
+      } else {
+        button.playReverse('play-button-hover');
+      }
+    });
+  }
+
+}
 
 // CENA PRINCIPAL //
 
@@ -75,10 +427,10 @@ class PrototypeScene extends Phaser.Scene {
     createRectangleTexture(this, 'platform-placeholder', 180, 24, 0x438a5e);
     createRectangleTexture(this, 'ground-placeholder', 600, 40, 0x315c42);
     createSlimePlaceholderTexture(this);
-    createSlimePuddleTexture(this); 
+    createSlimePuddleTexture(this);
     createSlimeProjectileTexture(this);
-    createBottlePlaceholderTexture(this); 
-    createBottleDropTexture(this); 
+    createBottlePlaceholderTexture(this);
+    createBottleDropTexture(this);
 
     // CRIAÇÃO DO CHÃO E DAS PLATAFORMAS //
 
@@ -370,7 +722,7 @@ class PrototypeScene extends Phaser.Scene {
     this.player.body.setDragX(PLAYER_DRAG);
 
     // INIMIGO - SLIME //
-    this.slime = this.physics.add.sprite(1050,475,'slime-placeholder');
+    this.slime = this.physics.add.sprite(1050, 475, 'slime-placeholder');
 
     this.slime.setCollideWorldBounds(true);
 
@@ -472,13 +824,13 @@ class PrototypeScene extends Phaser.Scene {
     );
 
     // Detecta quando um projétil atinge o slime.
-      this.physics.add.overlap(
-        this.slime,
-        this.slimeProjectiles,
-        this.handleReflectedProjectileHit,
-        null,
-        this
-      );
+    this.physics.add.overlap(
+      this.slime,
+      this.slimeProjectiles,
+      this.handleReflectedProjectileHit,
+      null,
+      this
+    );
 
     // Patrulha do Slime
     this.slimePatrol = {
@@ -653,11 +1005,11 @@ class PrototypeScene extends Phaser.Scene {
     }
 
     // MOVIMENTAÇÃO DO SLIME
-    if (this.slime.active){
+    if (this.slime.active) {
       // Verifica se atingiu o limite direito e esquerdo.
       if (this.slime.x >= this.slimePatrol.maxX) {
         this.slimePatrol.direction = -1;
-      }else if (this.slime.x <= this.slimePatrol.minX) {
+      } else if (this.slime.x <= this.slimePatrol.minX) {
         this.slimePatrol.direction = 1;
       }
 
@@ -702,7 +1054,7 @@ class PrototypeScene extends Phaser.Scene {
     if (isPlayerInRange && !this.bottleAttack.isDetecting) {
       console.log('Frasco detectou Marie!');
       this.bottleAttack.isDetecting = true;
-    }else if (!isPlayerInRange && this.bottleAttack.isDetecting) {
+    } else if (!isPlayerInRange && this.bottleAttack.isDetecting) {
       console.log('Marie saiu do alcance do frasco.');
       this.bottleAttack.isDetecting = false;
     }
@@ -726,273 +1078,273 @@ class PrototypeScene extends Phaser.Scene {
 
   }
 
-    // SISTEMA DE VIDA - PT2 //
-    updateLifeHud() {
-      const framesByLives = {
-        3: 0,
-        2: 9,
-        1: 10,
-        0: 11
-      };
-      this.lifeHud.setFrame(framesByLives[this.lives]);
+  // SISTEMA DE VIDA - PT2 //
+  updateLifeHud() {
+    const framesByLives = {
+      3: 0,
+      2: 9,
+      1: 10,
+      0: 11
+    };
+    this.lifeHud.setFrame(framesByLives[this.lives]);
+  }
+
+  takeDamage() {
+    if (this.isInvulnerable || this.lives <= 0) {
+      return;
     }
 
-    takeDamage() {
-      if (this.isInvulnerable || this.lives <= 0) {
-        return;
+    const livesBeforeDamage = this.lives;
+    this.lives--;
+
+    // ANIMAÇÃO DOS CORAÇÕES.
+    const damageAnimations = {
+      3: 'heart-damage-3',
+      2: 'heart-damage-2',
+      1: 'heart-damage-1'
+    };
+
+    const animationKey = damageAnimations[livesBeforeDamage];
+    this.lifeHud.play(animationKey);
+
+    // SISTEMA DE INVULNERABILIDADE. //
+    this.isInvulnerable = true;
+
+    // Efeito visual de piscar da personagem.
+    this.tweens.add({
+      targets: this.player,
+      alpha: 0.2,
+      duration: 100,
+      yoyo: true,
+      repeat: 4,
+      ease: 'Linear',
+
+      onComplete: () => {
+        this.player.setAlpha(1);
       }
+    });
 
-      const livesBeforeDamage = this.lives;
-      this.lives--;
-
-      // ANIMAÇÃO DOS CORAÇÕES.
-      const damageAnimations = {
-        3: 'heart-damage-3',
-        2: 'heart-damage-2',
-        1: 'heart-damage-1'
-      };
-
-      const animationKey = damageAnimations[livesBeforeDamage];
-      this.lifeHud.play(animationKey);
-
-      // SISTEMA DE INVULNERABILIDADE. //
-      this.isInvulnerable = true;
-
-      // Efeito visual de piscar da personagem.
-      this.tweens.add({
-        targets: this.player,
-        alpha: 0.2,
-        duration: 100,
-        yoyo: true,
-        repeat: 4,
-        ease: 'Linear',
-
-        onComplete: () => {
-          this.player.setAlpha(1);
-        }
-      });
-
-      // Tempo de invulnerabilidade.
-      this.time.delayedCall(DAMAGE_INVULNERABILITY_MS, () => {
-        this.isInvulnerable = false;
-      });
+    // Tempo de invulnerabilidade.
+    this.time.delayedCall(DAMAGE_INVULNERABILITY_MS, () => {
+      this.isInvulnerable = false;
+    });
 
     // VERIFICAÇÃO DE DERROTA. (BETA) //
-      if (this.lives === 0) {
-        console.log('Marie perdeu todas as vidas!');
+    if (this.lives === 0) {
+      console.log('Marie perdeu todas as vidas!');
+    }
+  }
+
+  // POEIRA NA ATERRISSAGEM //
+  createLandingDust() {
+    const dust = this.add.sprite(
+      this.player.x,
+      this.player.body.bottom + 10,
+      'landing-dust'
+    );
+    // Posiciona a poeira junto aos pés da Marie.
+    dust.setOrigin(0.5, 1);
+    // Reduz o tamanho da imagem original.
+    dust.setScale(0.1);
+    // Desenha a poeira acima da personagem.
+    dust.setDepth(this.player.depth + 1);
+    // Executa a animação uma única vez.
+    dust.play('landing-dust');
+    // Remove o efeito quando a animação terminar.
+    dust.once('animationcomplete', () => {
+      dust.destroy();
+    });
+
+  }
+
+  // CRIAÇÃO DAS POÇAS DE GOSMA //
+  createSlimePuddle() {
+    // Cria a poça na posição atual do slime.
+    const puddle = this.slimePuddles.create(
+      this.slime.x,
+      this.slime.body.bottom - 4,
+      'slime-puddle'
+    );
+    // Remove a poça depois de 1,5 segundos.
+    this.time.delayedCall(1500, () => {
+      puddle.destroy();
+    });
+  }
+
+  shootSlimeProjectile() {
+    // Verifica se o slime está vivo
+    if (!this.slime.active) {
+      return;
+    }
+
+    // Descobre em qual direção Marie está
+    const direction = this.player.x < this.slime.x ? -1 : 1;
+
+    // Cria o projétil diretamente no grupo
+    const projectile = this.slimeProjectiles.create(
+      this.slime.x + direction * 38,
+      this.slime.y - 3,
+      'slime-projectile'
+    );
+
+    // Desativa a gravidade do projétil
+    projectile.body.setAllowGravity(false);
+    // Define sua velocidade e direção
+    projectile.setVelocity(direction * 350, 0);
+    projectile.setDepth(this.slime.depth + 1);
+
+    // Remove o projétil após 1 segundos
+    this.time.delayedCall(1500, () => {
+      if (projectile.active) {
+        projectile.destroy();
       }
+    });
+  }
+
+  // PREPARAÇÃO DO ATAQUE DO SLIME
+  prepareSlimeAttack() {
+    // Impede preparações duplicadas.
+    if (!this.slime.active || this.slimeAttack.isPreparing) {
+      return;
     }
 
-    // POEIRA NA ATERRISSAGEM //
-    createLandingDust() {
-      const dust = this.add.sprite(
-        this.player.x,
-        this.player.body.bottom + 10,
-        'landing-dust'
-      );
-      // Posiciona a poeira junto aos pés da Marie.
-      dust.setOrigin(0.5, 1);
-      // Reduz o tamanho da imagem original.
-      dust.setScale(0.1);
-      // Desenha a poeira acima da personagem.
-      dust.setDepth(this.player.depth + 1);
-      // Executa a animação uma única vez.
-      dust.play('landing-dust');
-      // Remove o efeito quando a animação terminar.
-      dust.once('animationcomplete', () => {
-        dust.destroy();
-      });
+    // Ativa o estado de preparação.
+    this.slimeAttack.isPreparing = true;
+    // Clareia o slime para avisar sobre o ataque.
+    this.slime.setTint(0xb7ff77);
+    // Aguarda o tempo de preparação.
+    this.time.delayedCall(this.slimeAttack.windUp, () => {
 
-    }
-
-    // CRIAÇÃO DAS POÇAS DE GOSMA //
-    createSlimePuddle() {
-      // Cria a poça na posição atual do slime.
-      const puddle = this.slimePuddles.create(
-        this.slime.x,
-        this.slime.body.bottom - 4,
-        'slime-puddle'
-      );
-      // Remove a poça depois de 1,5 segundos.
-      this.time.delayedCall(1500, () => {
-        puddle.destroy();
-      });
-    }
-
-    shootSlimeProjectile() {
-      // Verifica se o slime está vivo
+      // Verifica se o slime ainda existe.
       if (!this.slime.active) {
         return;
       }
+      // Retira o efeito visual.
+      this.slime.clearTint();
+      // Finaliza a preparação.
+      this.slimeAttack.isPreparing = false;
+      // Define o tempo para o próximo ataque.
+      this.slimeAttack.nextAttackTime =
+        this.time.now + this.slimeAttack.cooldown;
+      // Dispara o projétil.
+      this.shootSlimeProjectile();
+    });
 
-      // Descobre em qual direção Marie está
-      const direction = this.player.x < this.slime.x ? -1 : 1;
+  }
 
-      // Cria o projétil diretamente no grupo
-      const projectile = this.slimeProjectiles.create(
-        this.slime.x + direction * 38,
-        this.slime.y - 3,
-        'slime-projectile'
-      );
+  // TIPOS DE DANOS DO SLIME
+  // Por contato
+  handleSlimeContact() {
+    this.takeDamage();
+  }
 
-      // Desativa a gravidade do projétil
-      projectile.body.setAllowGravity(false);
-      // Define sua velocidade e direção
-      projectile.setVelocity(direction * 350, 0);
-      projectile.setDepth(this.slime.depth + 1);
+  // Pela a gosma do chão
+  handleSlimePuddleContact() {
+    this.takeDamage();
+  }
 
-      // Remove o projétil após 1 segundos
-      this.time.delayedCall(1500, () => {
-        if (projectile.active) {
-          projectile.destroy();
-        }
-      });
+  // Por projétil
+  handleSlimeProjectileContact(player, projectile) {
+    // Evita processar novamente um projétil já refletido.
+    if (projectile.getData('isReflected')) {
+      return;
+    }
+    // Verifica se Marie acertou o parry.
+    if (this.isParrying) {
+      // Marca o projétil como refletido.
+      projectile.setData('isReflected', true);
+      // Inverte a direção horizontal do projétil.
+      projectile.setVelocityX(-projectile.body.velocity.x);
+      console.log('Projétil refletido!');
+      return;
+    }
+    // Se não houve parry, o projétil desaparece.
+    projectile.destroy();
+    // Marie recebe dano.
+    this.takeDamage();
+  }
+
+  destroySlimeProjectile(projectile) {
+    projectile.destroy();
+  }
+
+  // SISTEMA DE PARRY - PT2 //
+  activateParry() {
+    // Impede reativar o parry enquanto ele estiver ativo.
+    if (this.isParrying) {
+      return;
     }
 
-    // PREPARAÇÃO DO ATAQUE DO SLIME
-    prepareSlimeAttack() {
-      // Impede preparações duplicadas.
-      if (!this.slime.active || this.slimeAttack.isPreparing) {
-        return;
-      }
+    // Ativa a janela de defesa.
+    this.isParrying = true;
+    console.log('Parry ativado!');
 
-      // Ativa o estado de preparação.
-      this.slimeAttack.isPreparing = true;
-      // Clareia o slime para avisar sobre o ataque.
-      this.slime.setTint(0xb7ff77);
-      // Aguarda o tempo de preparação.
-      this.time.delayedCall(this.slimeAttack.windUp, () => {
+    // Desativa a defesa depois de 100 milissegundos.
+    this.time.delayedCall(100, () => {
+      this.isParrying = false;
+    });
+  }
 
-        // Verifica se o slime ainda existe.
-        if (!this.slime.active) {
-          return;
-        }
-        // Retira o efeito visual.
-        this.slime.clearTint();
-        // Finaliza a preparação.
-        this.slimeAttack.isPreparing = false;
-        // Define o tempo para o próximo ataque.
-        this.slimeAttack.nextAttackTime =
-          this.time.now + this.slimeAttack.cooldown;
-        // Dispara o projétil.
-        this.shootSlimeProjectile();
-      });
+  // DANO CAUSADO PELO PROJÉTIL REFLETIDO
+  handleReflectedProjectileHit(slime, projectile) {
 
+    // Só permite derrotar o slime com projéteis refletidos.
+    if (!projectile.getData('isReflected')) {
+      return;
     }
 
-    // TIPOS DE DANOS DO SLIME
-    // Por contato
-    handleSlimeContact() {
-      this.takeDamage();
+    // Remove o projétil.
+    projectile.destroy();
+
+    // Remove o slime.
+    slime.destroy();
+
+    console.log('Slime derrotado!');
+  }
+
+  // VERIFICAÇÕES - ATAQUE DO FRASCO //
+  // VERIFICA SE O RESPINGO ESTÁ CAINDO.
+  shouldBottleDropCollide(drop) {
+    return drop.body.velocity.y > 0;
+  }
+
+  // RESPINGO ATINGIU O CHÃO OU UMA PLATAFORMA.
+  handleBottleDropGround(drop) {
+    if (!drop.active) {
+      return;
     }
+    drop.destroy();
+    console.log('Respingo atingiu o chão!');
+  }
 
-    // Pela a gosma do chão
-    handleSlimePuddleContact() {
-      this.takeDamage();
+  // RESPINGO ATINGIU MARIE.
+  handleBottleDropPlayer(player, drop) {
+    if (!drop.active) {
+      return;
     }
+    drop.destroy();
+    this.takeDamage();
+  }
 
-    // Por projétil
-    handleSlimeProjectileContact(player, projectile) {
-      // Evita processar novamente um projétil já refletido.
-      if (projectile.getData('isReflected')) {
-        return;
-      }
-      // Verifica se Marie acertou o parry.
-      if (this.isParrying) {
-        // Marca o projétil como refletido.
-        projectile.setData('isReflected', true);
-        // Inverte a direção horizontal do projétil.
-        projectile.setVelocityX(-projectile.body.velocity.x);
-        console.log('Projétil refletido!');
-        return;
-      }
-      // Se não houve parry, o projétil desaparece.
-      projectile.destroy();
-      // Marie recebe dano.
-      this.takeDamage();
+  // FUNÇÕES TESTES //
+  // LANÇAMENTO DE UM RESPINGO DE TESTE.
+  launchBottleTestDrop() {
+    // Verifica se o frasco existe.
+    if (!this.bottle.active) {
+      return;
     }
-
-    destroySlimeProjectile(projectile) {
-      projectile.destroy();
-    }
-
-    // SISTEMA DE PARRY - PT2 //
-    activateParry() {
-      // Impede reativar o parry enquanto ele estiver ativo.
-      if (this.isParrying) {
-        return;
-      }
-
-      // Ativa a janela de defesa.
-      this.isParrying = true;
-      console.log('Parry ativado!');
-
-      // Desativa a defesa depois de 100 milissegundos.
-      this.time.delayedCall(100, () => {
-        this.isParrying = false;
-      });
-    }
-
-    // DANO CAUSADO PELO PROJÉTIL REFLETIDO
-    handleReflectedProjectileHit(slime, projectile) {
-
-      // Só permite derrotar o slime com projéteis refletidos.
-      if (!projectile.getData('isReflected')) {
-        return;
-      }
-
-      // Remove o projétil.
-      projectile.destroy();
-
-      // Remove o slime.
-      slime.destroy();
-
-      console.log('Slime derrotado!');
-    }
-
-    // VERIFICAÇÕES - ATAQUE DO FRASCO //
-    // VERIFICA SE O RESPINGO ESTÁ CAINDO.
-    shouldBottleDropCollide(drop) {
-      return drop.body.velocity.y > 0;
-    }
-
-    // RESPINGO ATINGIU O CHÃO OU UMA PLATAFORMA.
-    handleBottleDropGround(drop) {
-      if (!drop.active) {
-        return;
-      }
-      drop.destroy();
-      console.log('Respingo atingiu o chão!');
-    }
-
-    // RESPINGO ATINGIU MARIE.
-    handleBottleDropPlayer(player, drop) {
-      if (!drop.active) {
-        return;
-      }
-      drop.destroy();
-      this.takeDamage();
-    }
-
-    // FUNÇÕES TESTES //
-    // LANÇAMENTO DE UM RESPINGO DE TESTE.
-    launchBottleTestDrop() {
-      // Verifica se o frasco existe.
-      if (!this.bottle.active) {
-        return;
-      }
-      // Cria o respingo próximo à abertura do frasco.
-      const drop = this.bottleDrops.create(
-        this.bottle.x,
-        this.bottle.y - 28,
-        'bottle-drop'
-      );
-      // Permite que a gravidade atue sobre ele.
-      drop.body.setAllowGravity(true);
-      // Lança o respingo para cima e para a direita.
-      drop.setVelocity(180, -420);
-      drop.setDepth(this.bottle.depth + 1);
-    }
+    // Cria o respingo próximo à abertura do frasco.
+    const drop = this.bottleDrops.create(
+      this.bottle.x,
+      this.bottle.y - 28,
+      'bottle-drop'
+    );
+    // Permite que a gravidade atue sobre ele.
+    drop.body.setAllowGravity(true);
+    // Lança o respingo para cima e para a direita.
+    drop.setVelocity(180, -420);
+    drop.setDepth(this.bottle.depth + 1);
+  }
 
 }
 
@@ -1025,7 +1377,7 @@ const gameConfig = {
     }
   },
 
-  scene: [PrototypeScene]
+  scene: [IntroScene, PrototypeScene]
 };
 
 

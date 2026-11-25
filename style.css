@@ -78,3 +78,9 @@ code {
 #game-container:fullscreen #fullscreen-button {
   display: none;
 }
+
+/* FUNDO PRETO DURANTE A INTRODUÇÃO */
+
+#game-container.intro-active {
+  background: #000;
+}
