@@ -1,7 +1,7 @@
 
 'use strict';
 
-// Sistema independente da máquina final e do puzzle de Quick Time Event.
+// Sistema independente da máquina final e dos dois puzzles QTE.
 // Carregue este arquivo depois do Phaser e antes de game.js.
 
 (function () {
@@ -9,7 +9,7 @@
     constructor(scene, options = {}) {
       this.scene = scene;
 
-      // Configurações da máquina no cenário.
+      // CONFIGURAÇÕES DA MÁQUINA
       this.config = {
         x: options.x ?? 3750,
         y: options.y ?? 434,
@@ -17,13 +17,15 @@
         interactionVerticalRange: options.interactionVerticalRange ?? 95
       };
 
-      // Estados principais.
+      // ESTADOS PRINCIPAIS
       this.isPuzzleOpen = false;
       this.isCompleted = false;
       this.isFeedback = false;
+      this.puzzlePhase = 'pressure';
       this.stageIndex = 0;
+      this.circleStageIndex = 0;
 
-      // Configurações do medidor do QTE.
+      // CONFIGURAÇÕES DO MEDIDOR HORIZONTAL
       this.barLeft = -250;
       this.barRight = 250;
       this.barY = 28;
@@ -33,30 +35,52 @@
       this.targetCenter = 0;
       this.targetWidth = 0;
 
-    // Três etapas com dificuldade crescente.
-    this.stages = [
-    {
-        name: 'CALIBRAR O EQUIPAMENTO',
-        description: 'Ajuste o medidor para iniciar a análise.',
-        speed: 400,
-        targetWidth: 100
-    },
-    {
-        name: 'ESTABILIZAR A AMOSTRA',
-        description: 'Mantenha o processo dentro da faixa ideal.',
-        speed: 480,
-        targetWidth: 70
-    },
-    {
-        name: 'CONCLUIR A ANÁLISE',
-        description: 'Faça o último ajuste para finalizar a operação.',
-        speed: 560,
-        targetWidth: 50
-    }
-    ];
+      // CONFIGURAÇÕES DO QTE CIRCULAR
+      this.circleStartRadius = 56;
+      this.circleTargetRadius = 22;
+      this.circleTolerance = 6;
+      this.circleDuration = 1200;
+      this.circleElapsed = 0;
 
-      // A tecla Espaço é compartilhada com o pulo da cena principal.
-      // game.js suspenderá a leitura dos controles do jogador enquanto o puzzle estiver aberto.
+      // ÁREA INVISÍVEL ONDE OS CÍRCULOS PODEM APARECER
+      this.circleSpawnArea = {
+        minX: -180,
+        maxX: 180,
+        minY: 20,
+        maxY: 43
+      };
+
+      // PUZZLE 1: REGULAGEM DA PRESSÃO
+      this.pressureStages = [
+        {
+          name: 'AJUSTAR A PRESSÃO INICIAL',
+          description: 'Ajuste o medidor para colocar a pressão na faixa ideal.',
+          speed: 360,
+          targetWidth: 100
+        },
+        {
+          name: 'AUMENTAR A PRESSÃO',
+          description: 'Mantenha a pressão dentro da faixa recomendada.',
+          speed: 440,
+          targetWidth: 82
+        },
+        {
+          name: 'REGULAR A PRESSÃO FINAL',
+          description: 'Faça o último ajuste antes de estabilizar a máquina.',
+          speed: 520,
+          targetWidth: 68
+        }
+      ];
+
+      // PUZZLE 2: ESTABILIZAÇÃO DA MÁQUINA
+      // Cada círculo possui um tempo próprio para aumentar a dificuldade.
+      this.circleStages = [
+        { duration: 1200 },
+        { duration: 1050 },
+        { duration: 900 }
+      ];
+
+      // TECLAS UTILIZADAS PELA MÁQUINA
       this.interactKey = this.scene.input.keyboard.addKey(
         Phaser.Input.Keyboard.KeyCodes.E
       );
@@ -69,16 +93,15 @@
       this.createMachineObjects();
     }
 
-    // Permite que game.js saiba quando deve suspender os controles de Marie.
+    // BLOQUEIO DOS CONTROLES DE MARIE
     get blocksPlayerControls() {
       return this.isPuzzleOpen || this.isCompleted;
     }
 
-    // CRIAÇÃO DA TEXTURA PROVISÓRIA DA MÁQUINA.
+    // CRIAÇÃO DA TEXTURA PROVISÓRIA DA MÁQUINA
     createMachineTexture() {
       const textureKey = 'machine-placeholder';
 
-      // Evita registrar novamente a textura caso a cena seja reiniciada.
       if (this.scene.textures.exists(textureKey)) {
         return;
       }
@@ -152,9 +175,8 @@
       graphics.destroy();
     }
 
-    // CRIAÇÃO DOS OBJETOS DA MÁQUINA.
+    // CRIAÇÃO DOS OBJETOS DA MÁQUINA
     createMachineObjects() {
-      // Imagem decorativa: a máquina não precisa de corpo físico.
       this.machine = this.scene.add.image(
         this.config.x,
         this.config.y,
@@ -163,7 +185,7 @@
 
       this.machine.setDepth(2);
 
-      // Indicação exibida quando Marie pode interagir.
+      // Indicação de interação.
       this.interactionPrompt = this.scene.add.text(
         this.config.x,
         this.config.y - 82,
@@ -183,7 +205,7 @@
       this.interactionPrompt.setVisible(false);
     }
 
-    // ATUALIZAÇÃO DO SISTEMA.
+    // ATUALIZAÇÃO DO SISTEMA
     update(delta) {
       if (this.isCompleted) {
         return;
@@ -222,7 +244,7 @@
       }
     }
 
-    // ABRIR O PUZZLE.
+    // ABRIR O PUZZLE
     openPuzzle() {
       if (this.isPuzzleOpen || this.isCompleted) {
         return;
@@ -231,17 +253,17 @@
       this.isPuzzleOpen = true;
       this.interactionPrompt.setVisible(false);
 
-      // Para Marie enquanto o jogador utiliza o painel.
+      // Paralisa Marie durante os desafios.
       const body = this.scene.player.body;
 
       body.stop();
       body.setAllowGravity(false);
 
       this.createPuzzleInterface();
-      this.startStage();
+      this.startPressureStage();
     }
 
-    // CRIAÇÃO DA INTERFACE DO PUZZLE.
+    // CRIAÇÃO DA INTERFACE DOS PUZZLES
     createPuzzleInterface() {
       const width = this.scene.cameras.main.width;
       const height = this.scene.cameras.main.height;
@@ -256,31 +278,19 @@
 
       // Fundo escurecido.
       const overlay = this.scene.add.rectangle(
-        0,
-        0,
-        width,
-        height,
-        0x06131d,
-        0.84
+        0, 0, width, height, 0x06131d, 0.84
       );
 
       // Painel principal.
       const panel = this.scene.add.rectangle(
-        0,
-        0,
-        720,
-        390,
-        0x142b3b,
-        1
+        0, 0, 720, 390, 0x142b3b, 1
       );
 
       panel.setStrokeStyle(4, 0x67c993, 1);
 
       // Título.
       const titleText = this.scene.add.text(
-        0,
-        -158,
-        'OPERAÇÃO: ANÁLISE DO RÁDIO',
+        0, -158, 'CONTROLE DA MÁQUINA',
         {
           fontFamily: 'Arial, Helvetica, sans-serif',
           fontSize: '27px',
@@ -292,9 +302,8 @@
 
       // Descrição.
       const descriptionText = this.scene.add.text(
-        0,
-        -119,
-        'Estabilize o equipamento para concluir a análise da amostra.',
+        0, -119,
+        'Prepare o equipamento para a análise da amostra.',
         {
           fontFamily: 'Arial, Helvetica, sans-serif',
           fontSize: '16px',
@@ -305,9 +314,7 @@
 
       // Identificação da etapa.
       const stageText = this.scene.add.text(
-        0,
-        -68,
-        '',
+        0, -78, '',
         {
           fontFamily: 'Arial, Helvetica, sans-serif',
           fontSize: '19px',
@@ -319,9 +326,7 @@
 
       // Nome da tarefa.
       const taskText = this.scene.add.text(
-        0,
-        -35,
-        '',
+        0, -48, '',
         {
           fontFamily: 'Arial, Helvetica, sans-serif',
           fontSize: '15px',
@@ -330,44 +335,53 @@
         }
       ).setOrigin(0.5);
 
-      // Barra do medidor.
+      // ELEMENTOS DO PRIMEIRO PUZZLE
+
       const barBackground = this.scene.add.rectangle(
-        0,
-        this.barY,
-        520,
-        30,
-        0x07131d,
-        1
+        0, this.barY, 520, 30, 0x07131d, 1
       );
 
       barBackground.setStrokeStyle(2, 0x78909c, 1);
 
-      // Zona de acerto.
       const targetZone = this.scene.add.rectangle(
-        0,
-        this.barY,
-        120,
-        24,
-        0x26a65b,
-        1
+        0, this.barY, 100, 24, 0x26a65b, 1
       );
 
       targetZone.setStrokeStyle(2, 0x9bffc0, 1);
 
-      // Marcador móvel.
       const marker = this.scene.add.rectangle(
-        this.barLeft,
-        this.barY,
-        8,
-        42,
-        0xffffff,
-        1
+        this.barLeft, this.barY, 8, 42, 0xffffff, 1
       );
+
+      // ELEMENTOS DO SEGUNDO PUZZLE
+
+      // Círculo interno que representa a área de acerto.
+      const circleTarget = this.scene.add.circle(
+        0,
+        30,
+        this.circleTargetRadius,
+        0x22c55e,
+        0.18
+      );
+
+      circleTarget.setStrokeStyle(4, 0x5ce08c, 1);
+      circleTarget.setVisible(false);
+
+      // Anel externo que diminuirá de tamanho.
+      const circleRing = this.scene.add.circle(
+        0,
+        30,
+        this.circleStartRadius,
+        0xffffff,
+        0
+      );
+
+      circleRing.setStrokeStyle(5, 0xf1c65c, 1);
+      circleRing.setVisible(false);
 
       // Mensagem de estado.
       const statusText = this.scene.add.text(
-        0,
-        91,
+        0, 112,
         'Aguarde o marcador entrar na zona verde.',
         {
           fontFamily: 'Arial, Helvetica, sans-serif',
@@ -379,8 +393,7 @@
 
       // Instrução.
       const instructionText = this.scene.add.text(
-        0,
-        145,
+        0, 151,
         'PRESSIONE ESPAÇO NO MOMENTO CERTO',
         {
           fontFamily: 'Arial, Helvetica, sans-serif',
@@ -399,6 +412,8 @@
         barBackground,
         targetZone,
         marker,
+        circleTarget,
+        circleRing,
         statusText,
         instructionText
       };
@@ -413,29 +428,49 @@
         barBackground,
         targetZone,
         marker,
+        circleTarget,
+        circleRing,
         statusText,
         instructionText
       ]);
     }
 
-    // INICIAR UMA ETAPA DO PUZZLE.
-    startStage() {
-      const stage = this.stages[this.stageIndex];
+    // ==========================================
+    // PUZZLE 1 — REGULAR A PRESSÃO DA MÁQUINA
+    // ==========================================
+
+    startPressureStage() {
+      this.puzzlePhase = 'pressure';
+
+      const stage = this.pressureStages[this.stageIndex];
 
       this.markerX = this.barLeft;
       this.markerDirection = 1;
       this.markerSpeed = stage.speed;
-      this.targetWidth = stage.targetWidth;
 
-      // A zona de acerto muda de posição em cada etapa.
+      this.targetWidth = stage.targetWidth;
       this.targetCenter = Phaser.Math.Between(-155, 155);
 
+      this.ui.titleText.setText('REGULAR A PRESSÃO DA MÁQUINA');
+
+      this.ui.descriptionText.setText(
+        'Ajuste a pressão para preparar o equipamento para a análise.'
+      );
+
       this.ui.stageText.setText(
-        `ETAPA ${this.stageIndex + 1} DE ${this.stages.length}`
+        `PRESSÃO — ETAPA ${this.stageIndex + 1} DE ${this.pressureStages.length}`
       );
 
       this.ui.taskText.setText(stage.name);
-      this.ui.descriptionText.setText(stage.description);
+
+      // Mostra os elementos do medidor horizontal.
+      this.ui.barBackground.setVisible(true);
+      this.ui.targetZone.setVisible(true);
+      this.ui.marker.setVisible(true);
+
+      // Esconde os elementos circulares.
+      this.ui.circleTarget.setVisible(false);
+      this.ui.circleRing.setVisible(false);
 
       this.ui.targetZone.setPosition(
         this.targetCenter,
@@ -452,28 +487,19 @@
         this.barY
       );
 
-      this.ui.marker.setVisible(true);
-      this.ui.barBackground.setVisible(true);
-      this.ui.targetZone.setVisible(true);
-
       this.ui.statusText
         .setColor('#ffffff')
         .setText('Aguarde o marcador entrar na zona verde.');
 
       this.ui.instructionText.setText(
-        'PRESSIONE ESPAÇO NO MOMENTO CERTO'
+        'PRESSIONE ESPAÇO QUANDO A PRESSÃO ESTIVER NA FAIXA VERDE'
       );
 
       this.isFeedback = false;
     }
 
-    // ATUALIZAÇÃO DO PUZZLE.
-    updatePuzzle(delta) {
-      if (this.isFeedback || this.isCompleted) {
-        return;
-      }
-
-      // Movimento de ida e volta do marcador.
+    // MOVIMENTAÇÃO DO INDICADOR HORIZONTAL
+    updatePressurePuzzle(delta) {
       this.markerX +=
         this.markerDirection *
         this.markerSpeed *
@@ -482,6 +508,7 @@
       if (this.markerX >= this.barRight) {
         this.markerX = this.barRight;
         this.markerDirection = -1;
+
       } else if (this.markerX <= this.barLeft) {
         this.markerX = this.barLeft;
         this.markerDirection = 1;
@@ -490,12 +517,12 @@
       this.ui.marker.setX(this.markerX);
 
       if (Phaser.Input.Keyboard.JustDown(this.confirmKey)) {
-        this.evaluateAttempt();
+        this.evaluatePressureAttempt();
       }
     }
 
-    // AVALIAR A TENTATIVA DO JOGADOR.
-    evaluateAttempt() {
+    // AVALIAÇÃO DO PRIMEIRO PUZZLE
+    evaluatePressureAttempt() {
       const distanceFromTarget = Math.abs(
         this.markerX - this.targetCenter
       );
@@ -508,29 +535,29 @@
       if (isSuccessful) {
         this.ui.statusText
           .setColor('#8ff0ae')
-          .setText('ACERTO! Etapa concluída.');
+          .setText('PRESSÃO AJUSTADA!');
 
         this.ui.instructionText.setText(
           'PREPARANDO A PRÓXIMA ETAPA...'
         );
 
-        this.scene.time.delayedCall(750, () => {
+        this.scene.time.delayedCall(400, () => {
           this.stageIndex++;
 
-          if (this.stageIndex >= this.stages.length) {
-            this.showVictory();
+          if (this.stageIndex >= this.pressureStages.length) {
+            this.startStabilizationPuzzle();
           } else {
-            this.startStage();
+            this.startPressureStage();
           }
         });
 
         return;
       }
 
-      // O erro não causa dano: o jogador tenta novamente a mesma etapa.
+      // Erro: permanece na mesma etapa e permite nova tentativa.
       this.ui.statusText
         .setColor('#ffb4a8')
-        .setText('FORA DA ZONA! Tente novamente.');
+        .setText('PRESSÃO FORA DA FAIXA! Tente novamente.');
 
       this.ui.instructionText.setText(
         'AGUARDE O MARCADOR E TENTE OUTRA VEZ'
@@ -549,31 +576,240 @@
           .setText('Aguarde o marcador entrar na zona verde.');
 
         this.ui.instructionText.setText(
-          'PRESSIONE ESPAÇO NO MOMENTO CERTO'
+          'PRESSIONE ESPAÇO QUANDO A PRESSÃO ESTIVER NA FAIXA VERDE'
         );
       });
     }
 
-    // CONCLUSÃO DA FASE.
+    // ==========================================
+    // PUZZLE 2 — ESTABILIZAR A MÁQUINA
+    // ==========================================
+
+    startStabilizationPuzzle() {
+      this.puzzlePhase = 'stabilization';
+      this.circleStageIndex = 0;
+
+      this.ui.titleText.setText('ESTABILIZAR A MÁQUINA');
+
+      this.ui.descriptionText.setText(
+        'Acerte o momento em que o anel externo alcança o círculo verde.'
+      );
+
+      this.ui.taskText.setText(
+        'MANTENHA A AMOSTRA ESTÁVEL'
+      );
+
+      // Esconde o primeiro puzzle.
+      this.ui.barBackground.setVisible(false);
+      this.ui.targetZone.setVisible(false);
+      this.ui.marker.setVisible(false);
+
+      // Mostra os elementos do segundo puzzle.
+      this.ui.circleTarget.setVisible(true);
+      this.ui.circleRing.setVisible(true);
+
+      this.startCircleStage();
+    }
+
+    // PREPARAÇÃO DE UM NOVO QTE CIRCULAR
+    startCircleStage() {
+      const stage = this.circleStages[this.circleStageIndex];
+
+      this.circleElapsed = 0;
+      this.circleDuration = stage.duration;
+
+      // Sorteia uma posição dentro da área lógica invisível.
+      const x = Phaser.Math.Between(
+        this.circleSpawnArea.minX,
+        this.circleSpawnArea.maxX
+      );
+
+      const y = Phaser.Math.Between(
+        this.circleSpawnArea.minY,
+        this.circleSpawnArea.maxY
+      );
+
+      this.ui.circleTarget.setPosition(x, y);
+      this.ui.circleRing.setPosition(x, y);
+
+      // Reinicia o anel no tamanho inicial.
+      this.ui.circleRing.setRadius(
+        this.circleStartRadius
+      );
+
+      // Restaura a aparência de alvo.
+      this.ui.circleTarget
+        .setFillStyle(0x22c55e, 0.18)
+        .setStrokeStyle(4, 0x5ce08c, 1);
+
+      this.ui.circleTarget.setVisible(true);
+      this.ui.circleRing.setVisible(true);
+
+      this.ui.stageText.setText(
+        `ESTABILIZAÇÃO — ETAPA ${this.circleStageIndex + 1} DE ${this.circleStages.length}`
+      );
+
+      this.ui.statusText
+        .setColor('#ffffff')
+        .setText('Observe o anel e aguarde o momento certo.');
+
+      this.ui.instructionText.setText(
+        'PRESSIONE ESPAÇO QUANDO OS CÍRCULOS SE ALINHAREM'
+      );
+
+      this.isFeedback = false;
+    }
+
+    // ATUALIZAÇÃO GERAL DOS DOIS PUZZLES
+    updatePuzzle(delta) {
+      if (this.isFeedback || this.isCompleted) {
+        return;
+      }
+
+      if (this.puzzlePhase === 'pressure') {
+        this.updatePressurePuzzle(delta);
+
+      } else if (this.puzzlePhase === 'stabilization') {
+        this.updateCirclePuzzle(delta);
+      }
+    }
+
+    // MOVIMENTAÇÃO DO ANEL EXTERNO
+    updateCirclePuzzle(delta) {
+      this.circleElapsed += delta;
+
+      const progress = Math.min(
+        this.circleElapsed / this.circleDuration,
+        1
+      );
+
+      // O anel externo diminui gradualmente.
+      const currentRadius =
+        this.circleStartRadius * (1 - progress);
+
+      this.ui.circleRing.setRadius(
+        Math.max(currentRadius, 0)
+      );
+
+      // Verifica primeiro o pressionamento da tecla.
+      if (Phaser.Input.Keyboard.JustDown(this.confirmKey)) {
+        this.evaluateCircleAttempt(currentRadius);
+        return;
+      }
+
+      // Se o anel ultrapassar a área de acerto, registra uma falha.
+      if (
+        currentRadius <
+        this.circleTargetRadius - this.circleTolerance
+      ) {
+        this.registerCircleMiss();
+      }
+    }
+
+    // AVALIAÇÃO DO QTE CIRCULAR
+    evaluateCircleAttempt(currentRadius) {
+      const difference = Math.abs(
+        currentRadius - this.circleTargetRadius
+      );
+
+      const isSuccessful =
+        difference <= this.circleTolerance;
+
+      if (isSuccessful) {
+        this.registerCircleSuccess();
+      } else {
+        this.registerCircleMiss();
+      }
+    }
+
+    // ACERTO DO CÍRCULO
+    registerCircleSuccess() {
+      this.isFeedback = true;
+
+      // O anel desaparece e o alvo destaca o acerto.
+      this.ui.circleRing.setVisible(false);
+
+      this.ui.circleTarget
+        .setFillStyle(0x22c55e, 0.42)
+        .setStrokeStyle(4, 0x9bffc0, 1);
+
+      this.ui.statusText
+        .setColor('#8ff0ae')
+        .setText('ESTABILIDADE AUMENTADA!');
+
+      this.ui.instructionText.setText(
+        'PREPARANDO O PRÓXIMO AJUSTE...'
+      );
+
+      // Pausa de 400 ms antes do próximo círculo.
+      this.scene.time.delayedCall(400, () => {
+        this.circleStageIndex++;
+
+        if (
+          this.circleStageIndex >= this.circleStages.length
+        ) {
+          this.showVictory();
+
+        } else {
+          this.startCircleStage();
+        }
+      });
+    }
+
+    // ERRO NO QTE CIRCULAR
+    registerCircleMiss() {
+      if (this.isFeedback) {
+        return;
+      }
+
+      this.isFeedback = true;
+
+      this.ui.circleRing.setVisible(false);
+
+      this.ui.circleTarget
+        .setFillStyle(0xd94b4b, 0.20)
+        .setStrokeStyle(4, 0xff9999, 1);
+
+      this.ui.statusText
+        .setColor('#ffb4a8')
+        .setText('MOMENTO PERDIDO! Tente novamente.');
+
+      this.ui.instructionText.setText(
+        'AGUARDE O PRÓXIMO ANEL E TENTE NOVAMENTE'
+      );
+
+      // Mantém a mesma etapa, mas sorteia outra posição na tentativa seguinte.
+      this.scene.time.delayedCall(650, () => {
+        this.startCircleStage();
+      });
+    }
+
+    // CONCLUSÃO DA FASE
     showVictory() {
       this.isCompleted = true;
+
       this.scene.machinePuzzleCompleted = true;
 
       this.ui.titleText.setText('FASE CONCLUÍDA!');
 
       this.ui.descriptionText.setText(
+        'A pressão foi regulada e a máquina está estabilizada.'
+      );
+
+      this.ui.stageText.setText(
+        'OPERAÇÃO CONCLUÍDA'
+      );
+
+      this.ui.taskText.setText(
         'A simulação da análise da amostra de rádio foi concluída.'
       );
 
-      this.ui.stageText.setText('OPERAÇÃO CONCLUÍDA');
-
-      this.ui.taskText.setText(
-        'Marie Curie concluiu o desafio científico!'
-      );
-
+      // Esconde os elementos dos dois puzzles.
       this.ui.barBackground.setVisible(false);
       this.ui.targetZone.setVisible(false);
       this.ui.marker.setVisible(false);
+      this.ui.circleTarget.setVisible(false);
+      this.ui.circleRing.setVisible(false);
 
       this.ui.statusText
         .setColor('#9bffc0')
@@ -582,12 +818,12 @@
       this.ui.instructionText.setText('');
 
       console.log(
-        'Fase concluída: puzzle da máquina resolvido.'
+        'Fase concluída: pressão regulada e máquina estabilizada.'
       );
     }
   }
 
-  // Exposição explícita para que game.js possa instanciar o sistema.
+  // DISPONIBILIZA A CLASSE PARA O GAME.JS
   window.MachineSystem = MachineSystem;
 
 })();
