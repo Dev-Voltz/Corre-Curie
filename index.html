@@ -15,28 +15,20 @@
 </head>
 
 <body>
-  <main>
-    <h1>Corre Curie! — Protótipo</h1>
-
-    <div id="game-container">
-      <button id="fullscreen-button" type="button" aria-label="Entrar em tela cheia" title="Tela cheia">
-        ⛶
-      </button>
-    </div>
-
-    <p class="note">
-      <strong>Clique no botão no canto superior direito para deixar em Tela Cheia.</strong>
-    </p>
-  </main>
+  <div id="game-container">
+    <button id="fullscreen-button" type="button" aria-label="Entrar em tela cheia" title="Tela cheia">
+      ⛶
+    </button>
+  </div>
 
   <!-- Biblioteca Phaser 3 -->
   <script src="https://cdn.jsdelivr.net/npm/phaser@3.90.0/dist/phaser.min.js"></script>
 
-  <!-- Sistema da máquina final -->
-  <script src="src/machine.js"></script>
-
   <!-- Código do jogo -->
   <script src="src/game.js"></script>
+
+  <!-- Máquina final -->
+  <script src="src/machine.js"></script> 
 </body>
 
 </html>

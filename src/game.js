@@ -14,6 +14,61 @@ const JUMP_SPEED = 520;
 
 const DAMAGE_INVULNERABILITY_MS = 1000;
 
+// CONFIGURAÇÃO DA TELA DE DERROTA //
+
+const DEFEAT_FADE_DELAY_MS = 700;
+const DEFEAT_FADE_MS = 500; //fade para tela preta
+
+// CENA DO CALDEIRÃO
+const GAMEOVER_SCALE = 3;
+const GAMEOVER_CAULDRON_X = VIEW_WIDTH / 2;
+const GAMEOVER_CAULDRON_Y = VIEW_HEIGHT - 60;
+const GAMEOVER_CAULDRON_DELAY_MS = 500;
+const GAMEOVER_CAULDRON_FADE_MS = 800;
+const GAMEOVER_FALL_MS = 900; //duração da queda
+
+const CAULDRON_BASE_ROW = 42; //base do caldeirão (JSON)
+const CAULDRON_SURFACE_ROW = 15; //linha em que o caldeirão corta a personagem
+
+// Última linha com pixels de cada frame
+const CAULDRON_FALL_BOTTOMS = [28, 26, 24, 22, 20, 18, 16, 15, 14];
+
+// IMAGEM "VOCÊ PERDEU" //
+
+const GAMEOVER_IMAGE_Y = 150;
+const GAMEOVER_IMAGE_FADE_MS = 1800;
+const GAMEOVER_IMAGE_DELAY_MS = 600;
+
+// Redução da escala
+const GAMEOVER_IMAGE_SHRINK_DELAY_MS = 500;
+const GAMEOVER_IMAGE_SHRINK_MS = 900;
+const GAMEOVER_IMAGE_FINAL_SCALE = 0.6;
+const GAMEOVER_IMAGE_FINAL_Y = VIEW_HEIGHT * 0.25;
+
+// BOTÕES DA TELA DE DERROTA //
+
+const GAMEOVER_BUTTONS_FADE_MS = 800;
+const GAMEOVER_BUTTON_SCALE = 0.5;
+const GAMEOVER_RETRY_Y = 260;
+const GAMEOVER_MENU_Y = 305;
+const GAMEOVER_BUTTON_GLOW_HEIGHT = 40;
+const GAMEOVER_RETRY_GLOW_WIDTH = 255;
+const GAMEOVER_MENU_GLOW_WIDTH = 190;
+const GAMEOVER_LEAVE_FADE_MS = 600;
+
+// CONFIGURAÇÃO DO PLANO DE FUNDO (PARALAXE) //
+
+const BG_SCALE = 3;
+
+const BG_GROUND_Y = 500;
+
+//Efeito paralaxe
+const PARALLAX_LAYERS = [
+  { key: 'bg-far-buildings', factor: 0.1 },
+  { key: 'bg-buildings', factor: 0.25 },
+  { key: 'bg-foreground', factor: 0.5 }
+];
+
 // FUNÇÕES AUXILIARES //
 
 // Criação de texturas retangulares temporárias.
@@ -32,20 +87,28 @@ function createRectangleTexture(scene, key, width, height, color) {
 // CONFIGURAÇÃO DO BOTÃO JOGAR //
 
 const PLAY_BUTTON_Y = VIEW_HEIGHT * 0.65;
-const PLAY_BUTTON_SCALE = 0.1;
+const PLAY_BUTTON_SCALE = 1;
+
+// CONFIGURAÇÃO DO BOTÃO CRÉDITOS //
+
+const CREDITS_BUTTON_Y = PLAY_BUTTON_Y + 50;
+const CREDITS_BUTTON_SCALE = 0.5;
+
+const CREDITS_GLOW_WIDTH = 200 * CREDITS_BUTTON_SCALE;
+const CREDITS_GLOW_HEIGHT = 70 * CREDITS_BUTTON_SCALE;
 
 // CONFIGURAÇÃO DA INTRODUÇÃO //
 
-// Corrida da personagem.
+// Animação da intro da personagem
 const RUN_START_X = -100;
 const RUN_END_X = VIEW_WIDTH + 100;
 const RUN_DURATION = 3500;
 
-// Queda das letras e animação dos ornamentos.
+// Animação das letras e ornamentos
 const LETTER_FALL_DURATION = 800;
 const ORNAMENT_FRAME_RATE = 10;
 
-// Letras do título e o x do centro de cada uma (posição original na imagem).
+// Letras do título e o x do centro de cada uma
 const TITLE_LETTERS = [
   { key: '01', x: 150 },
   { key: '02', x: 232 },
@@ -60,19 +123,47 @@ const TITLE_LETTERS = [
   { key: '11', x: 824 }
 ];
 
-// Fonte da mensagem "Pressione qualquer tecla".
+// Escala final depois de pressinar qualquer tecla
+const TITLE_MENU_SCALE = 0.5;
+const TITLE_MENU_Y = VIEW_HEIGHT * 2 / 8;
+
+// Duração do fade ao voltar direto para o menu principal
+const MENU_RETURN_FADE_MS = 500;
+
+// Fonte da mensagem "Pressione qualquer tecla"
 const PRESS_KEY_FONT = '"Pixelify Sans", Arial, sans-serif';
 
-// Brilho (névoa branca) atrás do botão Jogar.
-const GLOW_WIDTH = 140;      // largura em pixels
-const GLOW_HEIGHT = 70;     // altura em pixels
-const GLOW_MAX_ALPHA = 0.20; // opacidade máxima ao passar o mouse
-const GLOW_FADE_MS = 300;    // duração da transição
+// CONFIGURAÇÃO DOS CRÉDITOS //
+
+const CREDITS_FONT = PRESS_KEY_FONT;
+const CREDITS_PANEL_WIDTH = 620;
+const CREDITS_PANEL_HEIGHT = 340;
+const CREDITS_PANEL_BORDER = 1;
+const CREDITS_OPEN_MS = 400;
+const CREDITS_TEXT_FADE_MS = 400; //fade-in do texto
+
+const CREDITS_LIST = [
+  { name: 'Direção Criativa e Game Design', role: 'José L. A. Guimarães' },
+  { name: 'Direção de Arte e Design Visual', role: 'Luís G. C. Holanda' },
+  { name: 'Desenvolvimento de Software e Design de Áudio', role: 'Pedro J. Carvalho' },
+  { name: 'Desenvolvimento de Software', role: 'Muryllo S. Oliveira' }
+];
+
+// Brilho atrás do botão "Jogar"
+const GLOW_WIDTH = 140;
+const GLOW_HEIGHT = 70;
+const GLOW_MAX_ALPHA = 0.20;
+const GLOW_FADE_MS = 300;
 
 class IntroScene extends Phaser.Scene {
 
   constructor() {
     super('IntroScene');
+  }
+
+  init(data) {
+    // Menu principal da tela de derrota
+    this.skipToMenu = !!(data && data.skipToMenu);
   }
 
   preload() {
@@ -84,52 +175,59 @@ class IntroScene extends Phaser.Scene {
     this.load.atlas('titulo', 'assets/titulo.png', 'assets/titulo.json');
 
     this.load.spritesheet('play-button', 'assets/playbutton_spritesheet.png', {
-      frameWidth: 1774,
-      frameHeight: 887
+      frameWidth: 200,
+      frameHeight: 100
+    });
+
+    this.load.spritesheet('credits-button', 'assets/creditos_spritesheet.png', {
+      frameWidth: 200,
+      frameHeight: 100
     });
   }
 
   create() {
-    // Fundo preto.
     this.cameras.main.setBackgroundColor('#000000');
 
-    // Garante que a fonte já esteja carregada quando a mensagem aparecer.
+    // Garante que a fonte esteja carregada antes da imagem aparecer
     document.fonts.load('28px ' + PRESS_KEY_FONT);
 
-    // Deixa o container preto também (cobre as faixas fora do canvas).
+    // Deixa o container preto
     const container = document.getElementById('game-container');
     container.classList.add('intro-active');
 
-    // Animação de corrida da personagem.
-    this.anims.create({
-      key: 'intro-run',
-      frames: this.anims.generateFrameNumbers('intro-run', {
-        start: 0,
-        end: 5
-      }),
-      frameRate: 12,
-      repeat: -1
-    });
+    if (!this.skipToMenu) {
 
-    // Começa fora da tela, à esquerda.
-    const runner = this.add.sprite(RUN_START_X, VIEW_HEIGHT / 2, 'intro-run');
-    runner.setScale(4);
-    runner.setDepth(10); // passa na frente das letras
-    runner.play('intro-run');
+      // Animação de corrida da personagem
+      this.anims.create({
+        key: 'intro-run',
+        frames: this.anims.generateFrameNumbers('intro-run', {
+          start: 0,
+          end: 5
+        }),
+        frameRate: 12,
+        repeat: -1
+      });
 
-    // Atravessa a tela da esquerda para a direita e sai.
-    this.tweens.add({
-      targets: runner,
-      x: RUN_END_X,
-      duration: RUN_DURATION,
-      ease: 'Linear',
+      // Começa fora da tela, à esquerda
+      const runner = this.add.sprite(RUN_START_X, VIEW_HEIGHT / 2, 'intro-run');
+      runner.setScale(4);
+      runner.setDepth(10); // passa na frente das letras
+      runner.play('intro-run');
 
-      onComplete: () => {
-        runner.destroy();
-      }
-    });
+      // Atravessa a tela da esquerda para a direita e sai
+      this.tweens.add({
+        targets: runner,
+        x: RUN_END_X,
+        duration: RUN_DURATION,
+        ease: 'Linear',
 
-    // Animação dos ornamentos (quadros 01 a 08 do atlas).
+        onComplete: () => {
+          runner.destroy();
+        }
+      });
+    }
+
+    // Animação dos ornamentos (quadros 01 a 08 do atlas)
     this.anims.create({
       key: 'title-ornaments',
       frames: this.anims.generateFrameNames('titulo', {
@@ -142,35 +240,51 @@ class IntroScene extends Phaser.Scene {
       repeat: 0
     });
 
-    // Animação do botão Jogar (hover).
+    // Animação do botão "Jogar" (hover)
     this.anims.create({
       key: 'play-button-hover',
       frames: this.anims.generateFrameNumbers('play-button', {
         start: 0,
         end: 5
       }),
-      frameRate: 30,
+      frameRate: 18,
       repeat: 0
     });
 
-    // Cria o título: as letras caem conforme a personagem passa.
-    this.createTitle();
+    // Animação do botão "Créditos" (hover)
+    this.anims.create({
+      key: 'credits-button-hover',
+      frames: this.anims.generateFrameNumbers('credits-button', {
+        start: 0,
+        end: 5
+      }),
+      frameRate: 18,
+      repeat: 0
+    });
+
+    // Letras caindo conforme a corrida da personagem
+    // Ou direto para o Menu Principal
+    if (this.skipToMenu) {
+      this.showMenuDirectly();
+    } else {
+      this.createTitle();
+    }
   }
 
-  // TÍTULO: LETRAS CAINDO //
+  // QUEDA DAS LETRAS //
   createTitle() {
-    // Todas as peças ficam num container no centro da tela.
-    // Cada peça é posicionada em (0, 0) e o atlas a coloca no lugar original.
+    // As peças ficam em um container no centro da tela
+    // Cada peça é posicionada em (0, 0) e o atlas a coloca na posição original
     const title = this.add.container(VIEW_WIDTH / 2, VIEW_HEIGHT / 2);
 
     let fallen = 0;
 
     TITLE_LETTERS.forEach(({ key, x }) => {
-      // Começa acima da tela.
+      // Queda começa acima da tela
       const letter = this.add.image(0, -VIEW_HEIGHT, 'titulo', key);
       title.add(letter);
 
-      // A letra cai quando a personagem chega na posição dela.
+      // A letra cai conforme a corrida da personagem
       const delay =
         ((x - RUN_START_X) / (RUN_END_X - RUN_START_X)) * RUN_DURATION;
 
@@ -184,13 +298,32 @@ class IntroScene extends Phaser.Scene {
         onComplete: () => {
           fallen++;
 
-          // Quando a última letra cair, começam os ornamentos.
+          // Quando a última letra cair, acontece a animação dos ornamentos
           if (fallen === TITLE_LETTERS.length) {
             this.playOrnaments(title);
           }
         }
       });
     });
+  }
+
+  // MENU DIRETO //
+  showMenuDirectly() {
+    // Título já reduzido de escala e na posição final do menu principal
+    const title = this.add.container(VIEW_WIDTH / 2, TITLE_MENU_Y);
+    title.setScale(TITLE_MENU_SCALE);
+
+    TITLE_LETTERS.forEach(({ key }) => {
+      title.add(this.add.image(0, 0, 'titulo', key));
+    });
+    title.add(this.add.image(0, 0, 'titulo', 'ornamento_08'));
+    title.add(this.add.image(0, 0, 'titulo', 'simbolo_01'));
+
+    // Transição de opacidade vinda do preto
+    this.cameras.main.fadeIn(MENU_RETURN_FADE_MS, 0, 0, 0);
+
+    this.showPlayButton();
+    this.showCreditsButton();
   }
 
   // ORNAMENTOS //
@@ -212,7 +345,7 @@ class IntroScene extends Phaser.Scene {
     symbol.setAlpha(0);
     title.add(symbol);
 
-    // Transição de opacidade.
+    // Transição de opacidade
     this.tweens.add({
       targets: symbol,
       alpha: 1,
@@ -220,7 +353,6 @@ class IntroScene extends Phaser.Scene {
       ease: 'Linear',
 
       onComplete: () => {
-        // Só agora aparece a mensagem.
         this.showPressKeyText(title);
       }
     });
@@ -242,7 +374,7 @@ class IntroScene extends Phaser.Scene {
     message.setOrigin(0.5);
     message.setAlpha(0);
 
-    // Transição de opacidade: aparece gradualmente.
+    // Transição de opacidade: aparece gradualmente
     this.tweens.add({
       targets: message,
       alpha: 1,
@@ -250,7 +382,7 @@ class IntroScene extends Phaser.Scene {
       ease: 'Linear'
     });
 
-    // Espera o jogador pressionar qualquer tecla (apenas uma vez).
+    // Espera o usuário pressionar qualquer tecla
     this.input.keyboard.once('keydown', () => {
       this.leaveTitleScreen(title, message);
     });
@@ -258,26 +390,28 @@ class IntroScene extends Phaser.Scene {
 
   // SAÍDA DA MENSAGEM E REDUÇÃO DA IMAGEM //
   leaveTitleScreen(title, message) {
-    // O botão aparece junto com o início da redução da imagem.
     this.showPlayButton();
+    this.showCreditsButton();
 
-    // Interrompe o fade-in caso ainda esteja acontecendo.
+    // Interrompe o fade-in caso ainda esteja acontecendo
     this.tweens.killTweensOf(message);
 
-    // O texto desaparece.
+    // Desaparecimento da mensagem
     this.tweens.add({
       targets: message,
       alpha: 0,
-      duration: 400,
-      ease: 'Linear'
+      duration: 500,
+      ease: 'Linear',
+      onComplete: () => {
+        message.destroy();
+      }
     });
 
-    // A imagem diminui e sobe para o 2º quarto da tela
-    // (centro da faixa entre 1/4 e 2/4 da altura = 3/8).
+    // Redução da escala
     this.tweens.add({
       targets: title,
-      scale: 0.5,
-      y: VIEW_HEIGHT * 2 / 8,
+      scale: TITLE_MENU_SCALE,
+      y: TITLE_MENU_Y,
       duration: 1000,
       ease: 'Cubic.easeInOut'
     });
@@ -293,7 +427,7 @@ class IntroScene extends Phaser.Scene {
     const texture = this.textures.createCanvas('play-glow', size, size);
     const ctx = texture.getContext();
 
-    // Gradiente circular: branco no centro, transparente nas bordas.
+    // Gradiente circular: branco no centro, transparente nas bordas
     const gradient = ctx.createRadialGradient(
       size / 2, size / 2, 0,
       size / 2, size / 2, size / 2
@@ -306,30 +440,25 @@ class IntroScene extends Phaser.Scene {
     ctx.fillRect(0, 0, size, size);
     texture.refresh();
 
-    // O jogo usa pixelArt (filtro "nearest"), que deixaria o degradê em blocos.
+    // O jogo usa pixelArt (filtro "nearest"), que deixaria o degradê em blocos
     texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
   }
 
-  // BOTÃO JOGAR //
-  showPlayButton() {
-    // Brilho atrás do botão (criado antes, para ficar por baixo).
+  // BOTÃO DE MENU ("Jogar", "Créditos") //
+  createMenuButton({ texture, hoverAnim, y, glowWidth, glowHeight, hitArea, onClick, scale = PLAY_BUTTON_SCALE }) {
+    // Brilho atrás do botão
     this.createGlowTexture();
 
-    const glow = this.add.image(VIEW_WIDTH / 2, PLAY_BUTTON_Y, 'play-glow');
-    glow.setDisplaySize(GLOW_WIDTH, GLOW_HEIGHT);
+    const glow = this.add.image(VIEW_WIDTH / 2, y, 'play-glow');
+    glow.setDisplaySize(glowWidth, glowHeight);
     glow.setAlpha(0);
 
-    const button = this.add.sprite(
-      VIEW_WIDTH / 2,
-      PLAY_BUTTON_Y,
-      'play-button',
-      0
-    );
+    const button = this.add.sprite(VIEW_WIDTH / 2, y, texture, 0);
 
-    button.setScale(PLAY_BUTTON_SCALE);
+    button.setScale(scale);
     button.setAlpha(0);
 
-    // Transição de opacidade: aparece gradualmente.
+    // Transição de opacidade: aparece gradualmente
     this.tweens.add({
       targets: button,
       alpha: 1,
@@ -337,13 +466,18 @@ class IntroScene extends Phaser.Scene {
       ease: 'Linear',
 
       onComplete: () => {
-        // Só reage ao mouse depois de estar visível.
-        button.setInteractive({ useHandCursor: true });
+        // Só reage ao mouse depois de estar visível
+        // A área de clique corresponde somente ao texto
+        button.setInteractive({
+          hitArea: hitArea,
+          hitAreaCallback: Phaser.Geom.Rectangle.Contains,
+          useHandCursor: true
+        });
       }
     });
 
-    // Mouse entra: animação normal + brilho aparece.
-    // Se a animação de saída ainda estiver rodando, apenas inverte o sentido.
+    // Mouse entra: animação + brilho
+    // Se a animação de saída ainda estiver acontecendo, apenas inverte o sentido
     button.on('pointerover', () => {
       this.tweens.killTweensOf(glow);
       this.tweens.add({
@@ -356,11 +490,11 @@ class IntroScene extends Phaser.Scene {
       if (button.anims.isPlaying) {
         button.anims.reverse();
       } else {
-        button.play('play-button-hover');
+        button.play(hoverAnim);
       }
     });
 
-    // Mouse sai: animação ao contrário + brilho desaparece.
+    // Mouse sai: animação ao contrário + brilho desaparece
     button.on('pointerout', () => {
       this.tweens.killTweensOf(glow);
       this.tweens.add({
@@ -373,28 +507,173 @@ class IntroScene extends Phaser.Scene {
       if (button.anims.isPlaying) {
         button.anims.reverse();
       } else {
-        button.playReverse('play-button-hover');
+        button.playReverse(hoverAnim);
       }
     });
 
-    // Clique: escurece a tela e leva para a cena do jogo.
-    button.on('pointerdown', () => {
-      // Impede cliques repetidos durante a transição.
-      button.disableInteractive();
+    // Clique (opcional)
+    if (onClick) {
+      button.on('pointerdown', () => onClick(button));
+    }
 
-      this.cameras.main.fadeOut(600, 0, 0, 0);
+    return button;
+  }
 
-      this.cameras.main.once(
-        Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
-        () => {
-          // Devolve o fundo original do container (tirando o preto da introdução).
-          document
-            .getElementById('game-container')
-            .classList.remove('intro-active');
+  // BOTÃO JOGAR //
+  showPlayButton() {
+    this.createMenuButton({
+      texture: 'play-button',
+      hoverAnim: 'play-button-hover',
+      y: PLAY_BUTTON_Y,
+      glowWidth: GLOW_WIDTH,
+      glowHeight: GLOW_HEIGHT,
+      hitArea: new Phaser.Geom.Rectangle(30, 20, 140, 56),
 
-          this.scene.start('PrototypeScene');
+      // Clique: escurece a tela e leva para a próxima scene
+      onClick: (button) => {
+        // Impede cliques repetidos durante a transição
+        button.disableInteractive();
+
+        this.cameras.main.fadeOut(600, 0, 0, 0);
+
+        this.cameras.main.once(
+          Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
+          () => {
+            // Devolve o fundo original do container (tirando o preto da intro)
+            document
+              .getElementById('game-container')
+              .classList.remove('intro-active');
+
+            this.scene.start('PrototypeScene');
+          }
+        );
+      }
+    });
+  }
+
+  // BOTÃO CRÉDITOS //
+  showCreditsButton() {
+    this.createMenuButton({
+      texture: 'credits-button',
+      hoverAnim: 'credits-button-hover',
+      y: CREDITS_BUTTON_Y,
+      scale: CREDITS_BUTTON_SCALE,
+      glowWidth: CREDITS_GLOW_WIDTH,
+      glowHeight: CREDITS_GLOW_HEIGHT,
+      hitArea: new Phaser.Geom.Rectangle(8, 20, 184, 48),
+
+      onClick: () => {
+        this.openCredits();
+      }
+    });
+  }
+
+  // JANELA DE CRÉDITOS //
+  openCredits() {
+    // Evita que a janela seja aberta duas vezes
+    if (this.creditsPanel) {
+      return;
+    }
+
+    // Tudo está em um container, que começa com escala 0
+    const panel = this.add.container(VIEW_WIDTH / 2, VIEW_HEIGHT / 2);
+    panel.setDepth(100);
+    panel.setScale(0);
+    this.creditsPanel = panel;
+
+    // Retângulo: fundo preto e borda branca
+    // É interativo para que cliques e hover não "atravessem" para os botões atrás
+    const box = this.add.rectangle(
+      0, 0,
+      CREDITS_PANEL_WIDTH,
+      CREDITS_PANEL_HEIGHT,
+      0x000000
+    );
+    box.setStrokeStyle(CREDITS_PANEL_BORDER, 0xffffff);
+    box.setInteractive();
+    panel.add(box);
+
+    // Texto dos créditos (começa invisível)
+    const content = this.add.container(0, 0);
+    content.setAlpha(0);
+    panel.add(content);
+
+    const blockHeight = 72;
+    const firstY = -((CREDITS_LIST.length - 1) * blockHeight) / 2;
+
+    CREDITS_LIST.forEach((item, i) => {
+      const y = firstY + i * blockHeight;
+
+      const name = this.add.text(0, y - 14, item.name, {
+        fontFamily: CREDITS_FONT,
+        fontSize: '22px',
+        color: '#ffffff'
+      });
+      name.setOrigin(0.5);
+
+      const role = this.add.text(0, y + 14, item.role, {
+        fontFamily: CREDITS_FONT,
+        fontSize: '18px',
+        color: '#ffffff'
+      });
+      role.setOrigin(0.5);
+
+      content.add([name, role]);
+    });
+
+    // Fechamento ao clicar no retângulo ou ESC, assim que o texto aparecer
+    const close = () => {
+      if (this.creditsClosing) {
+        return;
+      }
+      this.creditsClosing = true;
+      this.input.keyboard.off('keydown-ESC', close);
+
+      // O texto some e, logo depois, o retângulo diminui a escala para 0
+      this.tweens.add({
+        targets: content,
+        alpha: 0,
+        duration: 150,
+        ease: 'Linear',
+
+        onComplete: () => {
+          this.tweens.add({
+            targets: panel,
+            scale: 0,
+            duration: 300,
+            ease: 'Cubic.easeIn',
+
+            onComplete: () => {
+              panel.destroy();
+              this.creditsPanel = null;
+              this.creditsClosing = false;
+            }
+          });
         }
-      );
+      });
+    };
+
+    // O retângulo cresce até a escala 1
+    this.tweens.add({
+      targets: panel,
+      scale: 1,
+      duration: CREDITS_OPEN_MS,
+      ease: 'Cubic.easeOut',
+
+      onComplete: () => {
+        // Imediatamente depois, o texto aparece
+        this.tweens.add({
+          targets: content,
+          alpha: 1,
+          duration: CREDITS_TEXT_FADE_MS,
+          ease: 'Linear',
+
+          onComplete: () => {
+            box.on('pointerdown', close);
+            this.input.keyboard.on('keydown-ESC', close);
+          }
+        });
+      }
     });
   }
 
@@ -416,19 +695,19 @@ class PrototypeScene extends Phaser.Scene {
       frameHeight: 16
     });
 
-    this.load.spritesheet('marie-idle', 'assets/idle_1.png', {
-      frameWidth: 64,
-      frameHeight: 64
+    this.load.spritesheet('marie-idle', 'assets/idle_spritesheet.png', {
+      frameWidth: 32,
+      frameHeight: 32
     });
 
-    this.load.spritesheet('marie-run', 'assets/run.png', {
-      frameWidth: 64,
-      frameHeight: 64
+    this.load.spritesheet('marie-run', 'assets/run_spritesheet.png', {
+      frameWidth: 32,
+      frameHeight: 32
     });
 
-    this.load.spritesheet('marie-jump', 'assets/jump.png', {
-      frameWidth: 64,
-      frameHeight: 64
+    this.load.spritesheet('marie-jump', 'assets/jump_spritesheet.png', {
+      frameWidth: 32,
+      frameHeight: 32
     });
 
     this.load.spritesheet('landing-dust', 'assets/dust.png', {
@@ -436,10 +715,20 @@ class PrototypeScene extends Phaser.Scene {
       frameHeight: 260
     });
 
+    this.load.image('bg-sky', 'assets/bg.png');
+    this.load.image('bg-far-buildings', 'assets/far-buildings.png');
+    this.load.image('bg-buildings', 'assets/buildings.png');
+    this.load.image('bg-foreground', 'assets/skill-foreground.png');
   }
 
 
   create() {
+
+    // PLANO DE FUNDO COM PARALAXE //
+    this.createBackground();
+
+    // ESTADO DE DERROTA
+    this.isDefeated = false;
 
     // PREPARAÇÃO DAS TEXTURAS //
 
@@ -621,8 +910,12 @@ class PrototypeScene extends Phaser.Scene {
     // CRIAÇÃO DA MARIE //
     this.player = this.physics.add.sprite(100, 450, 'marie-idle', 0);
 
+    // Escala 2 (64x64)
+    this.player.setScale(2);
+    this.player.body.updateFromGameObject();
+
     // ANIMAÇÕES DA MARIE //
-    // Correr e Parada
+    // Run e idle
     this.anims.create({
       key: 'marie-idle',
       frames: this.anims.generateFrameNumbers('marie-idle', {
@@ -637,28 +930,28 @@ class PrototypeScene extends Phaser.Scene {
       key: 'marie-run',
       frames: this.anims.generateFrameNumbers('marie-run', {
         start: 0,
-        end: 7
+        end: 5
       }),
-      frameRate: 16,
+      frameRate: 12,
       repeat: -1
     });
 
-    // Tudo envolvendo o Pulo
+    // Jump
+    // Quadros da animação do jump: 0 = postura inicial, 1 = agachada, 2 = subindo,
+    // 3 = caindo, 4 = impacto no chão
     this.anims.create({
       key: 'marie-jump-up',
       frames: this.anims.generateFrameNumbers('marie-jump', {
-        start: 0,
-        end: 5
+        frames: [1, 2]
       }),
-      frameRate: 6,
+      frameRate: 12,
       repeat: 0
     });
 
     this.anims.create({
       key: 'marie-jump-fall',
       frames: this.anims.generateFrameNumbers('marie-jump', {
-        start: 6,
-        end: 9
+        frames: [3]
       }),
       frameRate: 6,
       repeat: 0
@@ -667,10 +960,9 @@ class PrototypeScene extends Phaser.Scene {
     this.anims.create({
       key: 'marie-jump-land',
       frames: this.anims.generateFrameNumbers('marie-jump', {
-        start: 10,
-        end: 12
+        frames: [4, 0]
       }),
-      frameRate: 6,
+      frameRate: 8,
       repeat: 0
     });
 
@@ -733,7 +1025,8 @@ class PrototypeScene extends Phaser.Scene {
     this.physics.add.collider(this.player, this.platforms);
 
     // Ajusta a área de colisão ao tamanho visual da personagem.
-    this.player.body.setSize(24, 48, true);
+    this.player.body.setSize(12, 24);
+    this.player.body.setOffset(10, 8);
 
     // Configura a movimentação horizontal.
     this.player.body.setMaxVelocityX(PLAYER_MAX_SPEED);
@@ -879,18 +1172,25 @@ class PrototypeScene extends Phaser.Scene {
 
     // CONTROLES AO SAIR DA TELA CHEIA //
 
-    this.scale.on('leavefullscreen', () => {
+    const onLeaveFullscreen = () => {
 
-      // Reseta o estado das teclas.
+      // Reseta o estado das teclas
       this.keys.left.reset();
       this.keys.right.reset();
       this.keys.jump.reset();
       this.keys.parry.reset();
 
-      // Interrompe a movimentação horizontal.
+      // Interrompe a movimentação horizontal
       this.player.body.setAccelerationX(0);
       this.player.setVelocityX(0);
 
+    };
+
+    this.scale.on('leavefullscreen', onLeaveFullscreen);
+
+    // Remove o listener quando a fase é encerrada, para não acumular a cada reinício
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.scale.off('leavefullscreen', onLeaveFullscreen);
     });
 
     // CONFIGURAÇÃO DA CÂMERA //
@@ -955,6 +1255,14 @@ class PrototypeScene extends Phaser.Scene {
 
   // ATUALIZAÇÃO DA CENA //
   update(time, delta) {
+
+    //Fase congelada durante a derrota
+    if (this.isDefeated) {
+      return;
+    }
+
+    // Atualiza o paralaxe do plano de fundo.
+    this.updateParallax();
 
     // ATUALIZAÇÃO DA MÁQUINA FINAL
     this.machineSystem.update(delta);
@@ -1106,6 +1414,78 @@ class PrototypeScene extends Phaser.Scene {
 
   }
 
+  // PLANO DE FUNDO: CRIAÇÃO //
+  createBackground() {
+    // Fundo de céu parado
+    const skyWidth = 272 * BG_SCALE;
+    const skyHeight = 160 * BG_SCALE;
+    const skyTop = BG_GROUND_Y - skyHeight;
+
+    // Faixa acima do céu, na cor da primeira linha do degradê
+    const topColor = this.textures.getPixel(0, 0, 'bg-sky').color;
+    this.add
+      .rectangle(0, 0, VIEW_WIDTH, skyTop, topColor)
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(-20);
+
+    for (let x = 0; x < VIEW_WIDTH; x += skyWidth) {
+      this.add
+        .image(x, skyTop, 'bg-sky')
+        .setOrigin(0, 0)
+        .setScale(BG_SCALE)
+        .setScrollFactor(0)
+        .setDepth(-20);
+    }
+
+    // CAMADAS DE PRÉDIOS: cada uma é repetida o bastante para cobrir a tela
+    this.parallaxLayers = [];
+
+    PARALLAX_LAYERS.forEach(({ key, factor }, index) => {
+      const images = [];
+
+      const first = this.add
+        .image(0, BG_GROUND_Y, key)
+        .setOrigin(0, 1)
+        .setScale(BG_SCALE)
+        .setScrollFactor(0)
+        .setDepth(-10 + index);
+      images.push(first);
+
+      const tileWidth = first.width * BG_SCALE;
+      const copies = Math.ceil(VIEW_WIDTH / tileWidth) + 1;
+
+      for (let i = 1; i < copies; i++) {
+        images.push(
+          this.add
+            .image(i * tileWidth, BG_GROUND_Y, key)
+            .setOrigin(0, 1)
+            .setScale(BG_SCALE)
+            .setScrollFactor(0)
+            .setDepth(-10 + index)
+        );
+      }
+
+      this.parallaxLayers.push({ factor, tileWidth, images });
+    });
+
+    this.updateParallax();
+  }
+
+  // PLANO DE FUNDO: MOVIMENTO //
+  updateParallax() {
+    const scrollX = this.cameras.main.scrollX;
+
+    for (const layer of this.parallaxLayers) {
+      // Quanto a camada deslocou, voltando ao início a cada repetição
+      const offset = -Math.floor((scrollX * layer.factor) % layer.tileWidth);
+
+      layer.images.forEach((image, i) => {
+        image.x = offset + i * layer.tileWidth;
+      });
+    }
+  }
+
   // SISTEMA DE VIDA - PT2 //
   updateLifeHud() {
     const framesByLives = {
@@ -1157,10 +1537,33 @@ class PrototypeScene extends Phaser.Scene {
       this.isInvulnerable = false;
     });
 
-    // VERIFICAÇÃO DE DERROTA. (BETA) //
+    // VERIFICAÇÃO DE DERROTA //
     if (this.lives === 0) {
-      console.log('Marie perdeu todas as vidas!');
+      this.startDefeat();
     }
+  }
+
+  // DERROTA: CONGELA A FASE E ESCURECE A TELA //
+  startDefeat() {
+    if (this.isDefeated) {
+      return;
+    }
+    this.isDefeated = true;
+
+    // Para a física (personagem, inimigos, projéteis e respingos)
+    this.physics.pause();
+
+    // Aguarda a animação do último coração e escurece a tela
+    this.time.delayedCall(DEFEAT_FADE_DELAY_MS, () => {
+      this.cameras.main.fadeOut(DEFEAT_FADE_MS, 0, 0, 0);
+
+      this.cameras.main.once(
+        Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
+        () => {
+          this.scene.start('GameOverScene');
+        }
+      );
+    });
   }
 
   // POEIRA NA ATERRISSAGEM //
@@ -1429,6 +1832,353 @@ class PrototypeScene extends Phaser.Scene {
 
 }
 
+// CENA DE DERROTA //
+
+class GameOverScene extends Phaser.Scene {
+
+  constructor() {
+    super('GameOverScene');
+  }
+
+  preload() {
+    this.load.spritesheet('go-cauldron', 'assets/cauldron-green_48px_scroller_outline_lit.png', {
+      frameWidth: 48,
+      frameHeight: 48
+    });
+
+    this.load.spritesheet('go-cauldron-shadow', 'assets/cauldron-green_48px_scroller_shadow.png', {
+      frameWidth: 48,
+      frameHeight: 48
+    });
+
+    this.load.spritesheet('go-marie', 'assets/character_cauldron_spritesheet.png', {
+      frameWidth: 32,
+      frameHeight: 32
+    });
+
+    this.load.image('go-death-text', 'assets/tela-de-morte_definitiva.png');
+
+    this.load.spritesheet('go-retry-button', 'assets/tentar-novamente_spritesheet-02.png', {
+      frameWidth: 463,
+      frameHeight: 100
+    });
+
+    this.load.spritesheet('go-menu-button', 'assets/menu-principal_spritesheet.png', {
+      frameWidth: 401,
+      frameHeight: 100
+    });
+  }
+
+  create() {
+    // Tela completamente escura
+    this.cameras.main.setBackgroundColor('#000000');
+    // A cena é reaproveitada a cada derrota, então o estado precisa ser zerado
+    this.isLeaving = false;
+
+    // ANIMAÇÕES
+    if (!this.anims.exists('go-cauldron-bubble')) {
+      // Gosma borbulhando: 6 frames a 12fps
+      this.anims.create({
+        key: 'go-cauldron-bubble',
+        frames: this.anims.generateFrameNumbers('go-cauldron', {
+          start: 0,
+          end: 5
+        }),
+        frameRate: 12,
+        repeat: -1
+      });
+
+      // Personagem afundando
+      this.anims.create({
+        key: 'go-marie-sink',
+        frames: this.anims.generateFrameNumbers('go-marie', {
+          start: 0,
+          end: 5
+        }),
+        frameRate: 10,
+        repeat: 0
+      });
+
+      // Alternância da cabeça da personagem (head)
+      this.anims.create({
+        key: 'go-marie-bob',
+        frames: this.anims.generateFrameNumbers('go-marie', {
+          frames: [6, 7, 8, 7]
+        }),
+        frameRate: 4,
+        repeat: -1
+      });
+
+      // Hover dos botões
+      this.anims.create({
+        key: 'go-retry-hover',
+        frames: this.anims.generateFrameNumbers('go-retry-button', { start: 0, end: 5 }),
+        frameRate: 18,
+        repeat: 0
+      });
+
+      this.anims.create({
+        key: 'go-menu-hover',
+        frames: this.anims.generateFrameNumbers('go-menu-button', { start: 0, end: 5 }),
+        frameRate: 18,
+        repeat: 0
+      });
+    }
+
+    // CALDEIRÃO: aparece com transição de opacidade
+    // O ponto de apoio da pixel art é o pixel (24, 42): a base do caldeirão
+    const originX = 24 / 48;
+    const originY = CAULDRON_BASE_ROW / 48;
+
+    const shadow = this.add
+      .image(GAMEOVER_CAULDRON_X, GAMEOVER_CAULDRON_Y, 'go-cauldron-shadow', 0)
+      .setOrigin(originX, originY)
+      .setScale(GAMEOVER_SCALE)
+      .setAlpha(0)
+      .setDepth(0);
+
+    const cauldron = this.add
+      .sprite(GAMEOVER_CAULDRON_X, GAMEOVER_CAULDRON_Y, 'go-cauldron', 0)
+      .setOrigin(originX, originY)
+      .setScale(GAMEOVER_SCALE)
+      .setAlpha(0)
+      .setDepth(1);
+
+    cauldron.play('go-cauldron-bubble');
+
+    this.tweens.add({
+      targets: [shadow, cauldron],
+      alpha: 1,
+      delay: GAMEOVER_CAULDRON_DELAY_MS,
+      duration: GAMEOVER_CAULDRON_FADE_MS,
+      ease: 'Linear',
+
+      onComplete: () => {
+        // Pequena pausa e a personagem entra por cima
+        this.time.delayedCall(300, () => {
+          this.dropMarie();
+        });
+      }
+    });
+  }
+
+  // MARIE ENTRA POR CIMA, CAI, AFUNDA E ALTERNA A CABEÇA //
+  dropMarie() {
+    // Altura da superfície do líquido
+    const surfaceY =
+      GAMEOVER_CAULDRON_Y -
+      (CAULDRON_BASE_ROW - CAULDRON_SURFACE_ROW) * GAMEOVER_SCALE;
+
+    // Começa acima da tela, de corpo inteiro (frame 0)
+    const marie = this.add.sprite(GAMEOVER_CAULDRON_X, -10, 'go-marie', 0);
+    marie.setScale(GAMEOVER_SCALE);
+    marie.setDepth(2);
+    this.setFrameOrigin(marie, 0);
+
+    // A cada frame, a base do desenho fica ancorada na superfície
+    const onFrame = (animation, frame) => {
+      this.setFrameOrigin(marie, Number(frame.textureFrame));
+    };
+    marie.on(Phaser.Animations.Events.ANIMATION_START, onFrame);
+    marie.on(Phaser.Animations.Events.ANIMATION_UPDATE, onFrame);
+
+    // Personagem cai até a superfície do líquido
+    this.tweens.add({
+      targets: marie,
+      y: surfaceY,
+      duration: GAMEOVER_FALL_MS,
+      ease: 'Quad.easeIn',
+
+      onComplete: () => {
+        // Afunda e depois somente a cabeça alterna
+        marie.play('go-marie-sink');
+
+        marie.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+          marie.play('go-marie-bob');
+
+          this.time.delayedCall(GAMEOVER_IMAGE_DELAY_MS, () => {
+            this.showDeathImage();
+          });
+        });
+      }
+    });
+  }
+
+  // TEXTO "VOCÊ PERDEU" COM TRANSIÇÃO DE OPACIDADE //
+  showDeathImage() {
+    const image = this.add
+      .image(VIEW_WIDTH / 2, GAMEOVER_IMAGE_Y, 'go-death-text')
+      .setOrigin(481 / 959, 280 / 540)
+      .setDepth(5)
+      .setAlpha(0);
+
+    // Transição de opacidade
+    this.tweens.add({
+      targets: image,
+      alpha: 1,
+      duration: GAMEOVER_IMAGE_FADE_MS,
+      ease: 'Linear',
+
+      onComplete: () => {
+        // Pausa, o texto diminui e sobe, e então surgem os botões
+        this.time.delayedCall(GAMEOVER_IMAGE_SHRINK_DELAY_MS, () => {
+          this.tweens.add({
+            targets: image,
+            scale: GAMEOVER_IMAGE_FINAL_SCALE,
+            y: GAMEOVER_IMAGE_FINAL_Y,
+            duration: GAMEOVER_IMAGE_SHRINK_MS,
+            ease: 'Cubic.easeInOut',
+
+            onComplete: () => {
+              this.showButtons();
+            }
+          });
+        });
+      }
+    });
+  }
+
+  // BOTÕES "TENTAR NOVAMENTE" E "MENU PRINCIPAL" //
+  showButtons() {
+    // Texto de "Tentar novamente": x 41–420, y 30–60 dentro do frame de 463 × 100
+    this.createMenuButton({
+      texture: 'go-retry-button',
+      hoverAnim: 'go-retry-hover',
+      y: GAMEOVER_RETRY_Y,
+      glowWidth: GAMEOVER_RETRY_GLOW_WIDTH,
+      glowHeight: GAMEOVER_BUTTON_GLOW_HEIGHT,
+      hitArea: new Phaser.Geom.Rectangle(31, 20, 399, 50),
+      onClick: () => this.leaveTo('PrototypeScene')
+    });
+
+    // Texto de "Menu principal": x 41–359, y 28–69 dentro do frame de 401 × 100
+    this.createMenuButton({
+      texture: 'go-menu-button',
+      hoverAnim: 'go-menu-hover',
+      y: GAMEOVER_MENU_Y,
+      glowWidth: GAMEOVER_MENU_GLOW_WIDTH,
+      glowHeight: GAMEOVER_BUTTON_GLOW_HEIGHT,
+      hitArea: new Phaser.Geom.Rectangle(31, 18, 339, 61),
+      onClick: () => this.leaveTo('IntroScene', { skipToMenu: true })
+    });
+  }
+
+  // SAÍDA DA TELA DE DERROTA //
+  leaveTo(sceneKey, data) {
+    if (this.isLeaving) {
+      return;
+    }
+    this.isLeaving = true;
+
+    this.cameras.main.fadeOut(GAMEOVER_LEAVE_FADE_MS, 0, 0, 0);
+
+    this.cameras.main.once(
+      Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
+      () => {
+        this.scene.start(sceneKey, data);
+      }
+    );
+  }
+
+  // TEXTURA DO BRILHO (mesma da introdução) //
+  createGlowTexture() {
+    if (this.textures.exists('play-glow')) {
+      return;
+    }
+
+    const size = 256;
+    const texture = this.textures.createCanvas('play-glow', size, size);
+    const ctx = texture.getContext();
+
+    const gradient = ctx.createRadialGradient(
+      size / 2, size / 2, 0,
+      size / 2, size / 2, size / 2
+    );
+    gradient.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    gradient.addColorStop(0.4, 'rgba(255, 255, 255, 0.4)');
+    gradient.addColorStop(1, 'rgba(255, 255, 255, 0)');
+
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, size, size);
+    texture.refresh();
+
+    texture.setFilter(Phaser.Textures.FilterMode.LINEAR);
+  }
+
+  // BOTÃO DE MENU (mesmo comportamento da introdução) //
+  createMenuButton({ texture, hoverAnim, y, glowWidth, glowHeight, hitArea, onClick }) {
+    this.createGlowTexture();
+
+    const glow = this.add.image(VIEW_WIDTH / 2, y, 'play-glow');
+    glow.setDisplaySize(glowWidth, glowHeight);
+    glow.setAlpha(0);
+    glow.setDepth(6);
+
+    const button = this.add.sprite(VIEW_WIDTH / 2, y, texture, 0);
+    button.setScale(GAMEOVER_BUTTON_SCALE);
+    button.setAlpha(0);
+    button.setDepth(7);
+
+    // Transição de opacidade
+    this.tweens.add({
+      targets: button,
+      alpha: 1,
+      duration: GAMEOVER_BUTTONS_FADE_MS,
+      ease: 'Linear',
+
+      onComplete: () => {
+        // Só reage ao mouse depois de estar visível
+        button.setInteractive({
+          hitArea: hitArea,
+          hitAreaCallback: Phaser.Geom.Rectangle.Contains,
+          useHandCursor: true
+        });
+      }
+    });
+
+    button.on('pointerover', () => {
+      this.tweens.killTweensOf(glow);
+      this.tweens.add({
+        targets: glow,
+        alpha: GLOW_MAX_ALPHA,
+        duration: GLOW_FADE_MS,
+        ease: 'Linear'
+      });
+
+      if (button.anims.isPlaying) {
+        button.anims.reverse();
+      } else {
+        button.play(hoverAnim);
+      }
+    });
+
+    button.on('pointerout', () => {
+      this.tweens.killTweensOf(glow);
+      this.tweens.add({
+        targets: glow,
+        alpha: 0,
+        duration: GLOW_FADE_MS,
+        ease: 'Linear'
+      });
+
+      if (button.anims.isPlaying) {
+        button.anims.reverse();
+      } else {
+        button.playReverse(hoverAnim);
+      }
+    });
+
+    button.on('pointerdown', () => onClick(button));
+
+    return button;
+  }
+
+  // Ancora o frame pela última linha com pixels
+  setFrameOrigin(sprite, frameIndex) {
+    sprite.setOrigin(15 / 32, (CAULDRON_FALL_BOTTOMS[frameIndex] + 1) / 32);
+  }
+
+}
 
 // CONFIGURAÇÃO DO PHASER //
 
@@ -1458,7 +2208,7 @@ const gameConfig = {
     }
   },
 
-  scene: [IntroScene, PrototypeScene]
+  scene: [IntroScene, PrototypeScene, GameOverScene]
 };
 
 
