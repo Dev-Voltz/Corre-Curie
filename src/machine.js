@@ -11,7 +11,7 @@
 
       // CONFIGURAÇÕES DA MÁQUINA
       this.config = {
-        x: options.x ?? 3750,
+        x: options.x ?? 5900,
         y: options.y ?? 434,
         interactionRange: options.interactionRange ?? 110,
         interactionVerticalRange: options.interactionVerticalRange ?? 95
@@ -55,20 +55,20 @@
         {
           name: 'AJUSTAR A PRESSÃO INICIAL',
           description: 'Ajuste o medidor para colocar a pressão na faixa ideal.',
-          speed: 360,
-          targetWidth: 100
+          speed: 575,
+          targetWidth: 60
         },
         {
           name: 'AUMENTAR A PRESSÃO',
           description: 'Mantenha a pressão dentro da faixa recomendada.',
-          speed: 440,
-          targetWidth: 82
+          speed: 650,
+          targetWidth: 50
         },
         {
           name: 'REGULAR A PRESSÃO FINAL',
           description: 'Faça o último ajuste antes de estabilizar a máquina.',
-          speed: 520,
-          targetWidth: 68
+          speed: 750,
+          targetWidth: 40
         }
       ];
 

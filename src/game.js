@@ -5,7 +5,37 @@
 
 const VIEW_WIDTH = 960;
 const VIEW_HEIGHT = 540;
-const WORLD_WIDTH = 4000;
+const WORLD_WIDTH = 6400;
+
+// CONFIGURAÇÕES DOS SLIMES
+// Cada objeto representa um slime e sua área individual de patrulha.
+// Posições provisórias: podem ser ajustadas conforme o level design.
+const SLIME_CONFIGURATIONS = [
+  {
+    x: 1080,
+    y: 475,
+    minX: 845,
+    maxX: 1250,
+    speed: 80
+  },
+  {
+    x: 5100,
+    y: 290,
+    minX: 5025,
+    maxX: 5192,
+    speed: 80
+  }
+];
+// DOCUMENTOS COLETÁVEIS DA PESQUISA
+// POSIÇÕES PROVISÓRIAS — AJUSTAR NO LEVEL DESIGN
+
+const RESEARCH_FRAGMENT_DISPLAY_SIZE = 52;
+
+const RESEARCH_FRAGMENT_POSITIONS = [
+  { key: 'research-fragment-1', index: 1, x: 2130, y: 280 },
+  { key: 'research-fragment-2', index: 2, x: 3270, y: 300 },
+  { key: 'research-fragment-3', index: 3, x: 5505, y: 280 }
+];
 
 const PLAYER_MAX_SPEED = 220;
 const PLAYER_ACCELERATION = 900;
@@ -719,6 +749,15 @@ class PrototypeScene extends Phaser.Scene {
     this.load.image('bg-far-buildings', 'assets/far-buildings.png');
     this.load.image('bg-buildings', 'assets/buildings.png');
     this.load.image('bg-foreground', 'assets/skill-foreground.png');
+
+    this.load.image('ground-tile', 'assets/chao.png');
+    this.load.image('platform-tile', 'assets/plataforma.png');
+
+    this.load.image('research-fragment-1', 'assets/parte1.png');
+    this.load.image('research-fragment-2', 'assets/parte2.png');
+    this.load.image('research-fragment-3', 'assets/parte3.png');
+    this.load.image('research-document-complete','assets/documento_completo.png');
+
   }
 
 
@@ -743,29 +782,114 @@ class PrototypeScene extends Phaser.Scene {
 
     // CRIAÇÃO DO CHÃO E DAS PLATAFORMAS //
 
-    // O chão e as plataformas são estáticos.
+    // CRIAÇÃO DO CHÃO E DAS PLATAFORMAS //
     this.platforms = this.physics.add.staticGroup();
 
-    // Sete blocos de chão formam uma superfície contínua.
+    // CONFIGURAÇÕES DO CHÃO
+    const GROUND_TOP_Y = 500;
+    const GROUND_BODY_Y = 520;
+    const GROUND_TILE_WIDTH = 32;
+    const GROUND_BODY_HEIGHT = 40;
+
+    // BASE VISUAL DO CHÃO
+    // Preenche a parte abaixo da textura.
+    this.groundBase = this.add.rectangle(
+      WORLD_WIDTH / 2,
+      GROUND_BODY_Y,
+      WORLD_WIDTH,
+      GROUND_BODY_HEIGHT,
+      0x25262c
+    );
+
+    this.groundBase.setDepth(-2);
+
+    // TEXTURA DO CHÃO
+    // Repete a imagem original de 32x15 pixels.
+    for (let x = 0; x < WORLD_WIDTH; x += GROUND_TILE_WIDTH) {
+      const groundTile = this.add.image(
+        x,
+        GROUND_TOP_Y,
+        'ground-tile'
+      );
+
+      // Alinha a base da imagem com a superfície física.
+      groundTile.setOrigin(0, 0);
+
+      // Mantém a textura atrás da personagem.
+      groundTile.setDepth(-1);
+    }
+
+    // CORPOS FÍSICOS DO CHÃO
+    // Continuam responsáveis pelas colisões.
     for (let x = 300; x <= WORLD_WIDTH; x += 600) {
-      this.platforms.create(x, 520, 'ground-placeholder');
+      const groundBody = this.platforms.create(
+        x,
+        GROUND_BODY_Y,
+        'ground-placeholder'
+      );
+
+      // Oculta apenas a imagem provisória.
+      // O corpo físico continua ativo.
+      groundBody.setVisible(false);
     }
 
     // Posições das plataformas elevadas.
     const platformPositions = [
-      [350, 430],
-      [630, 350],
-      [1040, 400],
-      [1260, 350],
-      [1500, 430],
-      [2190, 390],
-      [2410, 350],
-      [2670, 430]
+      [500, 425],
+      [785, 350],
+      [1350, 400],
+      [1850, 425],
+      [2130, 322],
+      [2410, 425],
+      [3460, 245],
+      [3710, 330],
+      [3960, 415],
+      [4500, 415],
+      [4750, 330],
+      [5120, 330],
+      [5505, 330]
     ];
 
-    // Criação das plataformas nas posições definidas.
+    // CONFIGURAÇÃO VISUAL E FÍSICA DAS PLATAFORMAS
+    const PLATFORM_TILE_WIDTH = 48;
+    const PLATFORM_TILE_HEIGHT = 15;
+    const PLATFORM_TILES_PER_ROW = 4;
+    const PLATFORM_WIDTH =
+      PLATFORM_TILE_WIDTH * PLATFORM_TILES_PER_ROW;
+
+    // CRIAÇÃO DAS PLATAFORMAS
     for (const [x, y] of platformPositions) {
-      this.platforms.create(x, y, 'platform-placeholder');
+      const platformY = y - 4.5;
+      // CRIAÇÃO DO CORPO FÍSICO
+      const platformBody = this.platforms.create(
+        x,
+        platformY,
+        'platform-placeholder'
+      );
+      // Esconde a imagem provisória.
+      // O corpo físico continua funcionando.
+      platformBody.setVisible(false);
+      // Ajusta a colisão para acompanhar a nova imagem.
+      platformBody.body.setSize(
+        PLATFORM_WIDTH,
+        PLATFORM_TILE_HEIGHT,
+        true
+      );
+      // CRIAÇÃO DA APARÊNCIA DA PLATAFORMA
+      for (let i = 0; i < PLATFORM_TILES_PER_ROW; i++) {
+        const tileX =
+          x -
+          PLATFORM_WIDTH / 2 +
+          PLATFORM_TILE_WIDTH / 2 +
+          i * PLATFORM_TILE_WIDTH;
+        const platformTile = this.add.image(
+          tileX,
+          platformY,
+          'platform-tile'
+        );
+        platformTile.setOrigin(0.5, 0.5);
+        platformTile.setDepth(-1);
+      }
     }
 
     // CRIAÇÃO DA TEXTURA TEMPORÁRIA DO SLIME
@@ -908,7 +1032,7 @@ class PrototypeScene extends Phaser.Scene {
     }
 
     // CRIAÇÃO DA MARIE //
-    this.player = this.physics.add.sprite(100, 450, 'marie-idle', 0);
+    this.player = this.physics.add.sprite(5600, 450, 'marie-idle', 0);
 
     // Escala 2 (64x64)
     this.player.setScale(2);
@@ -1032,30 +1156,82 @@ class PrototypeScene extends Phaser.Scene {
     this.player.body.setMaxVelocityX(PLAYER_MAX_SPEED);
     this.player.body.setDragX(PLAYER_DRAG);
 
-    // INIMIGO - SLIME //
-    this.slime = this.physics.add.sprite(1050, 475, 'slime-placeholder');
+    // SISTEMA DE DOCUMENTOS COLETÁVEIS
+    this.createResearchCollectibles();
 
-    this.slime.setCollideWorldBounds(true);
+    // INIMIGOS - SLIMES //
+    // Cada slime possui patrulha, ataque e intervalo de poças independentes.
+    this.slimes = SLIME_CONFIGURATIONS.map((config) => {
 
-    this.slime.setBounce(0);
+      const slime = this.physics.add.sprite(
+        config.x,
+        config.y,
+        'slime-placeholder'
+      );
 
-    this.physics.add.collider(this.slime, this.platforms);
+      slime.setCollideWorldBounds(true);
+      slime.setBounce(0);
+
+      // Colisão com o chão e as plataformas.
+      this.physics.add.collider(slime, this.platforms);
+
+      // Dano por contato com Marie.
+      this.physics.add.overlap(
+        this.player,
+        slime,
+        this.handleSlimeContact,
+        null,
+        this
+      );
+
+      // Configurações individuais deste slime.
+      const slimeData = {
+        sprite: slime,
+
+        patrol: {
+          minX: config.minX,
+          maxX: config.maxX,
+          speed: config.speed,
+          direction: 1
+        },
+
+        attack: {
+          range: 320,
+          verticalRange: 80,
+          windUp: 600,
+          cooldown: 1800,
+          isPreparing: false,
+          nextAttackTime: 0
+        },
+
+        nextPuddleTime: this.time.now + 1500
+      };
+
+      // Começa andando para a direita.
+      slime.setVelocityX(slimeData.patrol.speed);
+
+      return slimeData;
+    });
+
+    // Mantém this.slime como referência ao primeiro slime
+    // para preservar compatibilidade com eventuais referências existentes.
+    this.slime = this.slimes[0]?.sprite ?? null;
 
     // INIMIGO 2 - FRASCO //
     this.bottle = this.physics.add.staticSprite(
-      1800,
+      2900,
       468,
       'bottle-placeholder'
     );
 
     // CONFIGURAÇÃO DO ATAQUE DO FRASCO
     this.bottleAttack = {
-      range: 265,
+      range: 280,
       isDetecting: false,
       dropsPerSide: 3,
-      initialVelocityY: -520,
+      initialVelocityY: -530,
       minDropDistance: 40,
-      cooldown: 1500,
+      cooldown: 1000,
       nextAttackTime: 0
     };
 
@@ -1083,22 +1259,9 @@ class PrototypeScene extends Phaser.Scene {
     );
 
 
-    // SISTEMA DE DANO POR CONTATO COM O SLIME
-    // Detecta quando Marie encosta no slime.
-    this.physics.add.overlap(
-      this.player,
-      this.slime,
-      this.handleSlimeContact,
-      null,
-      this
-    );
-
     // SISTEMA DE POÇAS DE GOSMA DO SLIME
     // Grupo que armazenará todas as poças criadas.
     this.slimePuddles = this.physics.add.staticGroup();
-
-    // Primeiro intervalo para criação de uma poça.
-    this.nextPuddleTime = this.time.now + 1500;
 
     // Detecta quando Marie encosta em alguma poça.
     this.physics.add.overlap(
@@ -1131,35 +1294,16 @@ class PrototypeScene extends Phaser.Scene {
       this
     );
 
-    // Detecta quando um projétil atinge o slime.
-    this.physics.add.overlap(
-      this.slime,
-      this.slimeProjectiles,
-      this.handleReflectedProjectileHit,
-      null,
-      this
-    );
-
-    // Patrulha do Slime
-    this.slimePatrol = {
-      minX: 780,
-      maxX: 1050,
-      speed: 70,
-      direction: 1
-    };
-
-    // CONFIGURAÇÃO DO ATAQUE DO SLIME
-    this.slimeAttack = {
-      range: 320,
-      verticalRange: 80,
-      windUp: 600,
-      cooldown: 1800,
-      isPreparing: false,
-      nextAttackTime: 0
-    };
-
-    // Começa andando para a direita.
-    this.slime.setVelocityX(this.slimePatrol.speed);
+    // Detecta quando um projétil refletido atinge qualquer slime.
+    for (const slimeData of this.slimes) {
+      this.physics.add.overlap(
+        slimeData.sprite,
+        this.slimeProjectiles,
+        this.handleReflectedProjectileHit,
+        null,
+        this
+      );
+    }
 
     // CONFIGURAÇÃO DOS CONTROLES //
 
@@ -1340,44 +1484,55 @@ class PrototypeScene extends Phaser.Scene {
 
     }
 
-    // MOVIMENTAÇÃO DO SLIME
-    if (this.slime.active) {
-      // Verifica se atingiu o limite direito e esquerdo.
-      if (this.slime.x >= this.slimePatrol.maxX) {
-        this.slimePatrol.direction = -1;
-      } else if (this.slime.x <= this.slimePatrol.minX) {
-        this.slimePatrol.direction = 1;
+    // MOVIMENTAÇÃO E COMPORTAMENTO DOS SLIMES
+    for (const slimeData of this.slimes) {
+
+      const slime = slimeData.sprite;
+      const patrol = slimeData.patrol;
+      const attack = slimeData.attack;
+
+      // Slimes derrotados não recebem novas atualizações.
+      if (!slime.active) {
+        continue;
+      }
+
+      // Verifica se atingiu os limites da patrulha.
+      if (slime.x >= patrol.maxX) {
+        patrol.direction = -1;
+      } else if (slime.x <= patrol.minX) {
+        patrol.direction = 1;
       }
 
       // Aplica a velocidade conforme a direção.
-      this.slime.setVelocityX(
-        this.slimePatrol.speed * this.slimePatrol.direction
+      slime.setVelocityX(
+        patrol.speed * patrol.direction
       );
 
       // Vira o slime conforme a direção.
-      this.slime.setFlipX(this.slimePatrol.direction < 0);
+      slime.setFlipX(patrol.direction < 0);
 
       // CRIAÇÃO PERIÓDICA DE POÇAS
       if (
-        this.time.now >= this.nextPuddleTime &&
-        this.slime.body.blocked.down
+        this.time.now >= slimeData.nextPuddleTime &&
+        slime.body.blocked.down
       ) {
-        this.createSlimePuddle();
-        // Define quando a próxima poça poderá aparecer.
-        this.nextPuddleTime = this.time.now + 700;
+        this.createSlimePuddle(slime);
+
+        // Define quando este slime poderá criar outra poça.
+        slimeData.nextPuddleTime = this.time.now + 500;
       }
 
-      // DETECÇÃO DA MARIE PARA INICIAR O ATAQUE DO SLIME
-      const distanceX = Math.abs(this.player.x - this.slime.x);
-      const distanceY = Math.abs(this.player.y - this.slime.y);
+      // DETECÇÃO DA MARIE PARA INICIAR O ATAQUE
+      const distanceX = Math.abs(this.player.x - slime.x);
+      const distanceY = Math.abs(this.player.y - slime.y);
 
       if (
-        distanceX <= this.slimeAttack.range &&
-        distanceY <= this.slimeAttack.verticalRange &&
-        !this.slimeAttack.isPreparing &&
-        this.time.now >= this.slimeAttack.nextAttackTime
+        distanceX <= attack.range &&
+        distanceY <= attack.verticalRange &&
+        !attack.isPreparing &&
+        this.time.now >= attack.nextAttackTime
       ) {
-        this.prepareSlimeAttack();
+        this.prepareSlimeAttack(slimeData);
       }
 
     }
@@ -1486,6 +1641,182 @@ class PrototypeScene extends Phaser.Scene {
     }
   }
 
+  // SISTEMA DE DOCUMENTOS COLETÁVEIS
+  createResearchCollectibles() {
+    this.researchFragmentsCollected = 0;
+    this.researchComplete = false;
+    // Grupo que armazenará os documentos.
+    this.researchFragments = this.physics.add.staticGroup();
+    // Criação dos três fragmentos.
+    for (const fragmentConfig of RESEARCH_FRAGMENT_POSITIONS) {
+      const fragment = this.researchFragments.create(
+        fragmentConfig.x,
+        fragmentConfig.y,
+        fragmentConfig.key
+      );
+
+      // Define o tamanho visual.
+      fragment.setDisplaySize(
+        RESEARCH_FRAGMENT_DISPLAY_SIZE,
+        RESEARCH_FRAGMENT_DISPLAY_SIZE
+      );
+      fragment.setDepth(3);
+
+      // CONTORNO BRANCO DO DOCUMENTO
+      const glow = this.add.image(
+        fragment.x,
+        fragment.y,
+        fragmentConfig.key
+      );
+      // Apenas 2 pixels maiores que o documento.
+      // Isso cria uma borda fina.
+      glow.setDisplaySize(
+        RESEARCH_FRAGMENT_DISPLAY_SIZE + 3.5,
+        RESEARCH_FRAGMENT_DISPLAY_SIZE + 3.5
+      );
+
+      // Silhueta branca.
+      glow.setTintFill(0xffffff);
+      // Branco intenso.
+      glow.setAlpha(0.85);
+      // Mantém o contorno atrás do documento.
+      glow.setDepth(2);
+      // Guarda a referência para remover na coleta.
+      fragment.setData('glow', glow);
+      // Guarda a identificação do fragmento.
+      fragment.setData('fragmentIndex', fragmentConfig.index);
+      // Atualiza a área de colisão depois de redimensionar a imagem.
+      fragment.refreshBody();
+
+
+      // ROTAÇÃO HORIZONTAL DO DOCUMENTO
+      // Guarda a escala original.
+      const fragmentScaleX = fragment.scaleX;
+      const glowScaleX = glow.scaleX;
+      // Faz o documento virar de lado.
+      this.tweens.add({
+        targets: fragment,
+        scaleX: -fragmentScaleX,
+        duration: 1000,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
+      // O contorno acompanha o movimento.
+      this.tweens.add({
+        targets: glow,
+        scaleX: -glowScaleX,
+        duration: 1000,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
+
+    // PULSAÇÃO DISCRETA DO CONTORNO
+    this.tweens.add({
+      targets: glow,
+      alpha: 1,
+      duration: 1200,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
+
+    // Detecta quando Marie coleta um documento.
+    this.physics.add.overlap(
+      this.player,
+      this.researchFragments,
+      this.collectResearchFragment,
+      null,
+      this
+    );
+  }
+    // CONTADOR FIXO NA TELA
+    this.researchHud = this.add.text(
+      VIEW_WIDTH - 16,
+      14,
+      'PESQUISA: 0/3',
+      {
+        fontFamily: PRESS_KEY_FONT,
+        fontSize: '18px',
+        color: '#ffffff',
+        backgroundColor: '#172554',
+        padding: { x: 9, y: 7 }
+      }
+    );
+
+    this.researchHud
+      .setOrigin(1, 0)
+      .setScrollFactor(0)
+      .setDepth(300);
+
+    // DOCUMENTO COMPLETO
+    // Permanece oculto até a coleta dos três fragmentos.
+    this.researchCompleteIcon = this.add.image(
+      VIEW_WIDTH - 25,
+      72,
+      'research-document-complete'
+    );
+
+    this.researchCompleteIcon
+      .setOrigin(1, 0)
+      .setDisplaySize(34, 44)
+      .setScrollFactor(0)
+      .setDepth(300)
+      .setAlpha(0)
+      .setVisible(false);
+  }
+
+  // COLETA DE UM FRAGMENTO
+  collectResearchFragment(player, fragment) {
+    if (!fragment.active) {
+      return;
+    }
+    const fragmentIndex = fragment.getData('fragmentIndex');
+
+    // Interrompe as animações do documento.
+    this.tweens.killTweensOf(fragment);
+    // Recupera o brilho associado ao documento.
+    const glow = fragment.getData('glow');
+
+    // Interrompe e remove o brilho.
+    if (glow) {
+      this.tweens.killTweensOf(glow);
+      glow.destroy();
+    }
+
+    // Desativa o documento e sua área de contato.
+    fragment.disableBody(true, true);
+
+    this.researchFragmentsCollected++;
+    // Atualiza o contador.
+    this.researchHud.setText(
+      `PESQUISA: ${this.researchFragmentsCollected}/3`
+    );
+    console.log(
+      `Fragmento ${fragmentIndex} coletado: ${this.researchFragmentsCollected}/3`
+    );
+    // Verifica se os três documentos foram encontrados.
+    if (
+      !this.researchComplete &&
+      this.researchFragmentsCollected === RESEARCH_FRAGMENT_POSITIONS.length
+    ) {
+      this.researchComplete = true;
+      this.researchHud
+        .setText('PESQUISA COMPLETA!')
+        .setColor('#b9ffc9');
+      // Exibe o documento reconstruído.
+      this.researchCompleteIcon.setVisible(true);
+      this.tweens.add({
+        targets: this.researchCompleteIcon,
+        alpha: 1,
+        duration: 350,
+        ease: 'Linear'
+      });
+      console.log('Todos os fragmentos da pesquisa foram recuperados!');
+    }
+  }
+
   // SISTEMA DE VIDA - PT2 //
   updateLifeHud() {
     const framesByLives = {
@@ -1589,42 +1920,46 @@ class PrototypeScene extends Phaser.Scene {
   }
 
   // CRIAÇÃO DAS POÇAS DE GOSMA //
-  createSlimePuddle() {
-    // Cria a poça na posição atual do slime.
+  createSlimePuddle(slime) {
+    // Cria a poça na posição atual do slime que a produziu.
     const puddle = this.slimePuddles.create(
-      this.slime.x,
-      this.slime.body.bottom - 4,
+      slime.x,
+      slime.body.bottom - 4,
       'slime-puddle'
     );
+
     // Remove a poça depois de 1,5 segundos.
     this.time.delayedCall(1500, () => {
-      puddle.destroy();
+      if (puddle.active) {
+        puddle.destroy();
+      }
     });
   }
 
-  shootSlimeProjectile() {
-    // Verifica se o slime está vivo
-    if (!this.slime.active) {
+  shootSlimeProjectile(slime) {
+    // Verifica se o slime responsável pelo disparo ainda está ativo.
+    if (!slime || !slime.active) {
       return;
     }
 
-    // Descobre em qual direção Marie está
-    const direction = this.player.x < this.slime.x ? -1 : 1;
+    // Descobre em qual direção Marie está.
+    const direction = this.player.x < slime.x ? -1 : 1;
 
-    // Cria o projétil diretamente no grupo
+    // Cria o projétil no grupo compartilhado.
     const projectile = this.slimeProjectiles.create(
-      this.slime.x + direction * 38,
-      this.slime.y - 3,
+      slime.x + direction * 38,
+      slime.y - 3,
       'slime-projectile'
     );
 
-    // Desativa a gravidade do projétil
+    // Desativa a gravidade do projétil.
     projectile.body.setAllowGravity(false);
-    // Define sua velocidade e direção
-    projectile.setVelocity(direction * 350, 0);
-    projectile.setDepth(this.slime.depth + 1);
 
-    // Remove o projétil após 1 segundos
+    // Define sua velocidade e direção.
+    projectile.setVelocity(direction * 350, 0);
+    projectile.setDepth(slime.depth + 1);
+
+    // Remove o projétil após 1,5 segundos.
     this.time.delayedCall(1500, () => {
       if (projectile.active) {
         projectile.destroy();
@@ -1632,35 +1967,44 @@ class PrototypeScene extends Phaser.Scene {
     });
   }
 
-  // PREPARAÇÃO DO ATAQUE DO SLIME
-  prepareSlimeAttack() {
-    // Impede preparações duplicadas.
-    if (!this.slime.active || this.slimeAttack.isPreparing) {
+  // PREPARAÇÃO DO ATAQUE DE UM SLIME ESPECÍFICO
+  prepareSlimeAttack(slimeData) {
+    const slime = slimeData.sprite;
+    const attack = slimeData.attack;
+
+    // Impede preparações duplicadas para este slime.
+    if (!slime.active || attack.isPreparing) {
       return;
     }
 
-    // Ativa o estado de preparação.
-    this.slimeAttack.isPreparing = true;
-    // Clareia o slime para avisar sobre o ataque.
-    this.slime.setTint(0xb7ff77);
-    // Aguarda o tempo de preparação.
-    this.time.delayedCall(this.slimeAttack.windUp, () => {
+    // Ativa o estado de preparação individual.
+    attack.isPreparing = true;
 
-      // Verifica se o slime ainda existe.
-      if (!this.slime.active) {
+    // Clareia o slime para avisar sobre o ataque.
+    slime.setTint(0xb7ff77);
+
+    // Aguarda o tempo de preparação.
+    this.time.delayedCall(attack.windUp, () => {
+
+      // Verifica se este slime ainda existe.
+      if (!slime.active) {
+        attack.isPreparing = false;
         return;
       }
-      // Retira o efeito visual.
-      this.slime.clearTint();
-      // Finaliza a preparação.
-      this.slimeAttack.isPreparing = false;
-      // Define o tempo para o próximo ataque.
-      this.slimeAttack.nextAttackTime =
-        this.time.now + this.slimeAttack.cooldown;
-      // Dispara o projétil.
-      this.shootSlimeProjectile();
-    });
 
+      // Retira o efeito visual.
+      slime.clearTint();
+
+      // Finaliza a preparação.
+      attack.isPreparing = false;
+
+      // Define o tempo para o próximo ataque deste slime.
+      attack.nextAttackTime =
+        this.time.now + attack.cooldown;
+
+      // Dispara o projétil deste slime.
+      this.shootSlimeProjectile(slime);
+    });
   }
 
   // TIPOS DE DANOS DO SLIME
@@ -1719,7 +2063,12 @@ class PrototypeScene extends Phaser.Scene {
   // DANO CAUSADO PELO PROJÉTIL REFLETIDO
   handleReflectedProjectileHit(slime, projectile) {
 
-    // Só permite derrotar o slime com projéteis refletidos.
+    // Impede processar um projétil ou slime que já foi removido.
+    if (!slime.active || !projectile.active) {
+      return;
+    }
+
+    // Só permite derrotar slimes com projéteis refletidos.
     if (!projectile.getData('isReflected')) {
       return;
     }
@@ -1727,7 +2076,7 @@ class PrototypeScene extends Phaser.Scene {
     // Remove o projétil.
     projectile.destroy();
 
-    // Remove o slime.
+    // Remove o slime atingido.
     slime.destroy();
 
     console.log('Slime derrotado!');
