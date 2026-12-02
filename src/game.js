@@ -1498,7 +1498,6 @@ class PrototypeScene extends Phaser.Scene {
 
     // Exibe os corações do jogador.
     this.lifeHud = this.add.sprite(20, 100, 'life-hearts', 0);
-    this.lifeHud = this.add.sprite(20, 100, 'life-hearts', 0);
 
     this.lifeHud.setOrigin(0, 0);
     this.lifeHud.setScale(3);
