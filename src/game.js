@@ -1312,7 +1312,7 @@ class PrototypeScene extends Phaser.Scene {
       );
     }
 
-    // CONFIGURAÇÃO DOS CONTROLES //
+    // CONFIGURAÇÃO DOS CONTROLES DO TECLADO//
 
     this.keys = this.input.keyboard.addKeys({
       left: Phaser.Input.Keyboard.KeyCodes.A,
@@ -1320,6 +1320,34 @@ class PrototypeScene extends Phaser.Scene {
       jump: Phaser.Input.Keyboard.KeyCodes.SPACE,
       parry: Phaser.Input.Keyboard.KeyCodes.K
     });
+
+    // SISTEMA DE CONTROLE GAMEPAD
+    // Referência ao controle conectado.
+    this.gamepad = null;
+
+    // Detecta quando um controle é conectado.
+    this.input.gamepad.on('connected', (pad) => {
+      this.gamepad = pad;
+
+      console.log('Controle conectado:', pad.id);
+    });
+
+    // Detecta quando um controle é desconectado.
+    this.input.gamepad.on('disconnected', (pad) => {
+      console.log('Controle desconectado:', pad.id);
+
+      // Atualiza a referência caso outro controle continue conectado.
+      if (this.gamepad && this.gamepad.index === pad.index) {
+        this.gamepad = this.input.gamepad.pad1 ?? null;
+      }
+    });
+
+    // Verifica se já existe um controle disponível.
+    this.gamepad = this.input.gamepad.pad1 ?? null;
+
+    if (this.gamepad) {
+      console.log('Controle já disponível:', this.gamepad.id);
+    }
 
     // CONTROLES AO SAIR DA TELA CHEIA //
 
@@ -2573,6 +2601,10 @@ const gameConfig = {
   backgroundColor: '#cdeeff',
 
   pixelArt: true,
+
+  input: {
+    gamepad: true
+  },
 
   scale: {
     mode: Phaser.Scale.FIT,
