@@ -758,6 +758,9 @@ class PrototypeScene extends Phaser.Scene {
     this.load.image('research-fragment-3', 'assets/parte3.png');
     this.load.image('research-document-complete','assets/documento_completo.png');
 
+    this.load.audio('machine-success', 'sfx/machine_success.wav');
+    this.load.audio('machine-error', 'sfx/machine_error.wav');
+
   }
 
 
@@ -1032,7 +1035,7 @@ class PrototypeScene extends Phaser.Scene {
     }
 
     // CRIAÇÃO DA MARIE //
-    this.player = this.physics.add.sprite(100, 450, 'marie-idle', 0);
+    this.player = this.physics.add.sprite(5800, 450, 'marie-idle', 0);
 
     // Escala 2 (64x64)
     this.player.setScale(2);
@@ -1361,15 +1364,6 @@ class PrototypeScene extends Phaser.Scene {
 
 
     // INTERFACE DO JOGO (HUD) //
-
-    // Instruções dos controles.
-    this.add.text(16, 14, 'A / D: mover     ESPAÇO: pular', {
-      fontFamily: 'Arial, Helvetica, sans-serif',
-      fontSize: '18px',
-      color: '#ffffff',
-      backgroundColor: '#172554',
-      padding: { x: 10, y: 8 }
-    }).setScrollFactor(0);
 
     // VIDA //
     this.lives = 3;
