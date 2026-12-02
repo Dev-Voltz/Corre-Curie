@@ -858,6 +858,43 @@ class PrototypeScene extends Phaser.Scene {
       groundTile.setDepth(-1);
     }
 
+    // CRIAÇÃO DA TEXTURA TEMPORÁRIA DO SLIME
+    function createSlimePlaceholderTexture(scene) {
+
+      const graphics = scene.make.graphics({
+        x: 0,
+        y: 0,
+        add: false
+      });
+
+      // Corpo principal da gosma.
+      graphics.fillStyle(0x16803b, 1);
+      graphics.fillEllipse(32, 34, 60, 28);
+
+      // Parte mais clara do corpo.
+      graphics.fillStyle(0x38d96b, 1);
+      graphics.fillEllipse(32, 30, 54, 24);
+
+      // Brilho na superfície.
+      graphics.fillStyle(0xb7ff77, 1);
+      graphics.fillEllipse(24, 25, 16, 6);
+
+      // Olhos.
+      graphics.fillStyle(0xffffff, 1);
+      graphics.fillCircle(23, 31, 5);
+      graphics.fillCircle(41, 31, 5);
+
+      // Pupilas.
+      graphics.fillStyle(0x102b16, 1);
+      graphics.fillCircle(24, 32, 2);
+      graphics.fillCircle(42, 32, 2);
+
+      // Gera a textura.
+      graphics.generateTexture('slime-placeholder', 64, 48);
+
+      graphics.destroy();
+    }
+
     // CORPOS FÍSICOS DO CHÃO
     // Continuam responsáveis pelas colisões.
     for (let x = 300; x <= WORLD_WIDTH; x += 600) {
@@ -1379,6 +1416,34 @@ class PrototypeScene extends Phaser.Scene {
       console.log('Controle já disponível:', this.gamepad.id);
     }
 
+    // SISTEMA DE CONTROLE GAMEPAD
+    // Referência ao controle conectado.
+    this.gamepad = null;
+
+    // Detecta quando um controle é conectado.
+    this.input.gamepad.on('connected', (pad) => {
+      this.gamepad = pad;
+
+      console.log('Controle conectado:', pad.id);
+    });
+
+    // Detecta quando um controle é desconectado.
+    this.input.gamepad.on('disconnected', (pad) => {
+      console.log('Controle desconectado:', pad.id);
+
+      // Atualiza a referência caso outro controle continue conectado.
+      if (this.gamepad && this.gamepad.index === pad.index) {
+        this.gamepad = this.input.gamepad.pad1 ?? null;
+      }
+    });
+
+    // Verifica se já existe um controle disponível.
+    this.gamepad = this.input.gamepad.pad1 ?? null;
+
+    if (this.gamepad) {
+      console.log('Controle já disponível:', this.gamepad.id);
+    }
+
     // CONTROLES AO SAIR DA TELA CHEIA //
 
     const onLeaveFullscreen = () => {
@@ -1432,6 +1497,7 @@ class PrototypeScene extends Phaser.Scene {
     this.isInvulnerable = false;
 
     // Exibe os corações do jogador.
+    this.lifeHud = this.add.sprite(20, 100, 'life-hearts', 0);
     this.lifeHud = this.add.sprite(20, 100, 'life-hearts', 0);
 
     this.lifeHud.setOrigin(0, 0);
@@ -1912,6 +1978,216 @@ class PrototypeScene extends Phaser.Scene {
     }
   }
 
+  // SISTEMA DE DOCUMENTOS COLETÁVEIS
+  createResearchCollectibles() {
+    this.researchFragmentsCollected = 0;
+    this.researchComplete = false;
+    // Grupo que armazenará os documentos.
+    this.researchFragments = this.physics.add.staticGroup();
+    // Criação dos três fragmentos.
+    for (const fragmentConfig of RESEARCH_FRAGMENT_POSITIONS) {
+      const fragment = this.researchFragments.create(
+        fragmentConfig.x,
+        fragmentConfig.y,
+        fragmentConfig.key
+      );
+
+      // Define o tamanho visual.
+      fragment.setDisplaySize(
+        RESEARCH_FRAGMENT_DISPLAY_SIZE,
+        RESEARCH_FRAGMENT_DISPLAY_SIZE
+      );
+      fragment.setDepth(3);
+
+      // CONTORNO BRANCO DO DOCUMENTO
+      const glow = this.add.image(
+        fragment.x,
+        fragment.y,
+        fragmentConfig.key
+      );
+      // Apenas 2 pixels maiores que o documento.
+      // Isso cria uma borda fina.
+      glow.setDisplaySize(
+        RESEARCH_FRAGMENT_DISPLAY_SIZE + 3.5,
+        RESEARCH_FRAGMENT_DISPLAY_SIZE + 3.5
+      );
+
+      // Silhueta branca.
+      glow.setTintFill(0xffffff);
+      // Branco intenso.
+      glow.setAlpha(0.85);
+      // Mantém o contorno atrás do documento.
+      glow.setDepth(2);
+      // Guarda a referência para remover na coleta.
+      fragment.setData('glow', glow);
+      // Guarda a identificação do fragmento.
+      fragment.setData('fragmentIndex', fragmentConfig.index);
+      // Atualiza a área de colisão depois de redimensionar a imagem.
+      fragment.refreshBody();
+
+
+      // ROTAÇÃO HORIZONTAL DO DOCUMENTO
+      // Guarda a escala original.
+      const fragmentScaleX = fragment.scaleX;
+      const glowScaleX = glow.scaleX;
+      // Faz o documento virar de lado.
+      this.tweens.add({
+        targets: fragment,
+        scaleX: -fragmentScaleX,
+        duration: 1000,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
+      // O contorno acompanha o movimento.
+      this.tweens.add({
+        targets: glow,
+        scaleX: -glowScaleX,
+        duration: 1000,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
+
+    // PULSAÇÃO DISCRETA DO CONTORNO
+    this.tweens.add({
+      targets: glow,
+      alpha: 1,
+      duration: 1200,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.easeInOut'
+    });
+
+    // Detecta quando Marie coleta um documento.
+    this.physics.add.overlap(
+      this.player,
+      this.researchFragments,
+      this.collectResearchFragment,
+      null,
+      this
+    );
+  }
+    // CONTADOR FIXO NA TELA
+        this.researchTitleHud = this.add.text(
+          43,
+          35,
+          'PESQUISA',
+          {
+            fontFamily: RESEARCH_HUD_FONT,
+            fontSize: '16px',
+            color: '#f6edda',
+            fontStyle: 'bold'
+          }
+        );
+
+        this.researchTitleHud
+          .setOrigin(0, 0)
+          .setScrollFactor(0)
+          .setDepth(300)
+          .setResolution(2);
+
+        // O contador fica imediatamente à direita da palavra PESQUISA.
+        // A posição usa a largura real do texto para evitar sobreposição.
+        this.researchCountHud = this.add.text(
+          this.researchTitleHud.x + this.researchTitleHud.width + 12,
+          35,
+          '0/3',
+          {
+            fontFamily: RESEARCH_HUD_FONT,
+            fontSize: '16px',
+            color: '#f6edda'
+          }
+        );
+
+        this.researchCountHud
+          .setOrigin(0, 0)
+          .setScrollFactor(0)
+          .setDepth(300)
+          .setResolution(2);
+
+        // Ornamento horizontal abaixo do título e do contador.
+        this.researchHudDivider = this.add.image(
+          15,
+          55,
+          'research-hud-divider'
+        );
+
+        this.researchHudDivider
+          .setOrigin(0, 0)
+          .setDisplaySize(210, 48)
+          .setScrollFactor(0)
+          .setDepth(300);
+
+
+    // DOCUMENTO COMPLETO
+    // Permanece oculto até a coleta dos três fragmentos.
+    this.researchCompleteIcon = this.add.image(
+      VIEW_WIDTH - 25,
+      72,
+      'research-document-complete'
+    );
+
+    this.researchCompleteIcon
+      .setOrigin(1, 0)
+      .setDisplaySize(34, 44)
+      .setScrollFactor(0)
+      .setDepth(300)
+      .setAlpha(0)
+      .setVisible(false);
+  }
+
+  // COLETA DE UM FRAGMENTO
+  collectResearchFragment(player, fragment) {
+    if (!fragment.active) {
+      return;
+    }
+    const fragmentIndex = fragment.getData('fragmentIndex');
+
+    // Interrompe as animações do documento.
+    this.tweens.killTweensOf(fragment);
+    // Recupera o brilho associado ao documento.
+    const glow = fragment.getData('glow');
+
+    // Interrompe e remove o brilho.
+    if (glow) {
+      this.tweens.killTweensOf(glow);
+      glow.destroy();
+    }
+
+    // Desativa o documento e sua área de contato.
+    fragment.disableBody(true, true);
+
+    this.researchFragmentsCollected++;
+    // Atualiza o contador.
+    this.researchCountHud.setText(
+      `${this.researchFragmentsCollected}/3`
+    );
+    console.log(
+      `Fragmento ${fragmentIndex} coletado: ${this.researchFragmentsCollected}/3`
+    );
+    // Verifica se os três documentos foram encontrados.
+    if (
+      !this.researchComplete &&
+      this.researchFragmentsCollected === RESEARCH_FRAGMENT_POSITIONS.length
+    ) {
+      this.researchComplete = true;
+      this.researchTitleHud.setColor('#e2b95b');
+            this.researchCountHud
+              .setText('3/3')
+              .setColor('#e2b95b');
+      // Exibe o documento reconstruído.
+      this.researchCompleteIcon.setVisible(true);
+      this.tweens.add({
+        targets: this.researchCompleteIcon,
+        alpha: 1,
+        duration: 350,
+        ease: 'Linear'
+      });
+      console.log('Todos os fragmentos da pesquisa foram recuperados!');
+    }
+  }
+
   // SISTEMA DE VIDA - PT2 //
   updateLifeHud() {
     const framesByLives = {
@@ -2062,7 +2338,15 @@ class PrototypeScene extends Phaser.Scene {
     projectile.body.setSize(12, 12);
     projectile.body.setOffset(10, 10);
 
-    // Desativa a gravidade do projétil.
+    // Arte de 32 × 32 desenhada em escala 2
+    projectile.setScale(2);
+    projectile.body.updateFromGameObject();
+
+    // Área de colisão: 12 × 12 px de pixel art e 24x24 no game
+    projectile.body.setSize(12, 12);
+    projectile.body.setOffset(10, 10);
+
+    // Desativa a gravidade do projétil
     projectile.body.setAllowGravity(false);
 
     // Define sua velocidade e direção.
@@ -2356,7 +2640,8 @@ class PrototypeScene extends Phaser.Scene {
 
   }
 
-}
+  }
+
 
 // CENA DE DERROTA //
 

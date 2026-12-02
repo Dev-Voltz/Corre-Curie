@@ -1,17 +1,19 @@
-
 'use strict';
 
 // Sistema independente da máquina final e dos dois puzzles QTE.
 // Carregue este arquivo depois do Phaser e antes de game.js.
 
 (function () {
+  // Fonte centralizada para todos os textos da interface dos puzzles.
+  const MACHINE_UI_FONT = '"Silkscreen", monospace';
+
   class MachineSystem {
     constructor(scene, options = {}) {
       this.scene = scene;
 
       // CONFIGURAÇÕES DA MÁQUINA
       this.config = {
-        x: options.x ?? 3750,
+        x: options.x ?? 5900,
         y: options.y ?? 434,
         interactionRange: options.interactionRange ?? 110,
         interactionVerticalRange: options.interactionVerticalRange ?? 95
@@ -36,10 +38,13 @@
       this.targetWidth = 0;
 
       // CONFIGURAÇÕES DO QTE CIRCULAR
-      this.circleStartRadius = 56;
+      // O anel externo fica maior, mas o tamanho visual do alvo permanece igual.
+      this.circleStartRadius = 68;
       this.circleTargetRadius = 22;
-      this.circleTolerance = 6;
-      this.circleDuration = 1200;
+      // Tolerância radial: o acerto ocorre entre 19 px e 25 px.
+      // Diminuir este valor exige um clique mais preciso sem encolher o alvo visual.
+      this.circleTolerance = 3;
+      this.circleDuration = 1050;
       this.circleElapsed = 0;
 
       // ÁREA INVISÍVEL ONDE OS CÍRCULOS PODEM APARECER
@@ -51,33 +56,49 @@
       };
 
       // PUZZLE 1: REGULAGEM DA PRESSÃO
+      // São necessários cinco acertos para concluir esta etapa.
+      // A velocidade aumenta e a faixa de acerto diminui gradualmente.
       this.pressureStages = [
         {
           name: 'AJUSTAR A PRESSÃO INICIAL',
           description: 'Ajuste o medidor para colocar a pressão na faixa ideal.',
-          speed: 360,
-          targetWidth: 100
+          speed: 575,
+          targetWidth: 60
         },
         {
           name: 'AUMENTAR A PRESSÃO',
           description: 'Mantenha a pressão dentro da faixa recomendada.',
-          speed: 440,
-          targetWidth: 82
+          speed: 625,
+          targetWidth: 55
+        },
+        {
+          name: 'MANTER A PRESSÃO ESTÁVEL',
+          description: 'Compense as oscilações sem sair da faixa segura.',
+          speed: 675,
+          targetWidth: 50
+        },
+        {
+          name: 'COMPENSAR A PRESSÃO',
+          description: 'Faça um ajuste preciso para evitar uma nova oscilação.',
+          speed: 725,
+          targetWidth: 45
         },
         {
           name: 'REGULAR A PRESSÃO FINAL',
           description: 'Faça o último ajuste antes de estabilizar a máquina.',
-          speed: 520,
-          targetWidth: 68
+          speed: 775,
+          targetWidth: 40
         }
       ];
 
       // PUZZLE 2: ESTABILIZAÇÃO DA MÁQUINA
-      // Cada círculo possui um tempo próprio para aumentar a dificuldade.
+      // São necessários cinco acertos. Cada anel desaparece mais rapidamente.
       this.circleStages = [
-        { duration: 1200 },
-        { duration: 1050 },
-        { duration: 900 }
+        { duration: 900 },
+        { duration: 825 },
+        { duration: 750 },
+        { duration: 675 },
+        { duration: 600 }
       ];
 
       // TECLAS UTILIZADAS PELA MÁQUINA
@@ -133,20 +154,20 @@
       graphics.fillStyle(0x101c2a, 1);
       graphics.fillRect(27, 34, 66, 13);
 
-      graphics.fillStyle(0x8bd5b4, 1);
+      graphics.fillStyle(0x8fcbd0, 1);
       graphics.fillRect(33, 39, 54, 3);
 
       // Câmara central de vidro.
-      graphics.fillStyle(0x0c4a45, 1);
+      graphics.fillStyle(0x143e48, 1);
       graphics.fillRect(39, 52, 42, 43);
 
-      graphics.fillStyle(0x5ee58b, 0.9);
+      graphics.fillStyle(0x5bbbc8, 0.9);
       graphics.fillEllipse(60, 73, 31, 31);
 
-      graphics.fillStyle(0xcaff96, 1);
+      graphics.fillStyle(0xd5eee8, 1);
       graphics.fillCircle(54, 66, 6);
 
-      graphics.fillStyle(0x2ba85c, 1);
+      graphics.fillStyle(0x327f87, 1);
       graphics.fillEllipse(65, 78, 14, 8);
 
       // Pequenos medidores laterais.
@@ -154,7 +175,7 @@
       graphics.fillRect(27, 55, 8, 32);
       graphics.fillRect(85, 55, 8, 32);
 
-      graphics.fillStyle(0x7ddf9b, 1);
+      graphics.fillStyle(0x83c9cf, 1);
       graphics.fillRect(29, 68, 4, 15);
       graphics.fillRect(87, 61, 4, 22);
 
@@ -162,7 +183,7 @@
       graphics.fillStyle(0x101c2a, 1);
       graphics.fillRect(28, 98, 64, 7);
 
-      graphics.fillStyle(0x57d68d, 1);
+      graphics.fillStyle(0x6dc2ca, 1);
       graphics.fillCircle(39, 101, 2);
 
       graphics.fillStyle(0xe2b95b, 1);
@@ -276,98 +297,159 @@
       this.uiContainer.setScrollFactor(0, 0, true);
       this.uiContainer.setDepth(1000);
 
-      // Fundo escurecido.
+      // Fundo escurecido para destacar o painel da máquina.
       const overlay = this.scene.add.rectangle(
-        0, 0, width, height, 0x06131d, 0.84
+        0, 0, width, height, 0x061018, 0.88
       );
 
-      // Painel principal.
+      // Painel em camadas: sombra, estrutura metálica e moldura interna.
+      const panelShadow = this.scene.add.rectangle(
+        7, 9, 760, 430, 0x000000, 0.42
+      );
+
       const panel = this.scene.add.rectangle(
-        0, 0, 720, 390, 0x142b3b, 1
+        0, 0, 760, 430, 0x142630, 1
+      );
+      panel.setStrokeStyle(4, 0x9a7047, 1);
+
+      const innerFrame = this.scene.add.rectangle(
+        0, 0, 742, 412, 0x182b34, 0
+      );
+      innerFrame.setStrokeStyle(2, 0x607f8a, 1);
+
+      // Cabeçalho escuro com acabamento em cobre.
+      const header = this.scene.add.rectangle(
+        0, -174, 728, 56, 0x0a1921, 1
+      );
+      header.setStrokeStyle(1, 0x765839, 1);
+
+      const headerAccent = this.scene.add.rectangle(
+        0, -202, 728, 4, 0xc18a4c, 1
       );
 
-      panel.setStrokeStyle(4, 0x67c993, 1);
+      // Pequenos rebites nos cantos e luzes de funcionamento.
+      const rivets = [
+        [-365, -205], [365, -205],
+        [-365, 205], [365, 205]
+      ].map(([x, y]) => {
+        const rivet = this.scene.add.circle(x, y, 4, 0xb88a55, 1);
+        rivet.setStrokeStyle(1, 0xe2bd7b, 1);
+        return rivet;
+      });
+
+      const indicatorLights = [
+        this.scene.add.circle(-330, -174, 5, 0x83c8d0, 1),
+        this.scene.add.circle(-313, -174, 5, 0xd6a44e, 1),
+        this.scene.add.circle(-296, -174, 5, 0x597b83, 1)
+      ];
+
+      indicatorLights.forEach((light) => {
+        light.setStrokeStyle(1, 0xd3e2df, 0.9);
+      });
+
+      // Separadores do painel.
+      const upperDivider = this.scene.add.rectangle(
+        0, -117, 690, 2, 0x607d87, 0.8
+      );
+
+      const lowerDivider = this.scene.add.rectangle(
+        0, 167, 650, 2, 0x607d87, 0.65
+      );
 
       // Título.
       const titleText = this.scene.add.text(
-        0, -158, 'CONTROLE DA MÁQUINA',
+        -20, -175, 'CONTROLE DA MÁQUINA',
         {
-          fontFamily: 'Arial, Helvetica, sans-serif',
-          fontSize: '27px',
-          color: '#d7ffe6',
+          fontFamily: MACHINE_UI_FONT,
+          // Tamanho menor e alinhamento à esquerda do centro para liberar
+          // espaço entre o título e os cinco indicadores de progresso.
+          fontSize: '18px',
+          color: '#e7d2ad',
           fontStyle: 'bold',
           align: 'center'
         }
-      ).setOrigin(0.5);
+      ).setOrigin(0.5).setResolution(2);
 
       // Descrição.
       const descriptionText = this.scene.add.text(
-        0, -119,
+        0, -135,
         'Prepare o equipamento para a análise da amostra.',
         {
-          fontFamily: 'Arial, Helvetica, sans-serif',
-          fontSize: '16px',
-          color: '#d5e1e8',
+          fontFamily: MACHINE_UI_FONT,
+          fontSize: '15px',
+          color: '#c7d6d3',
           align: 'center'
         }
-      ).setOrigin(0.5);
+      ).setOrigin(0.5).setResolution(2);
 
       // Identificação da etapa.
       const stageText = this.scene.add.text(
-        0, -78, '',
+        0, -99, '',
         {
-          fontFamily: 'Arial, Helvetica, sans-serif',
-          fontSize: '19px',
-          color: '#9be7b1',
+          fontFamily: MACHINE_UI_FONT,
+          fontSize: '18px',
+          color: '#e3bd7d',
           fontStyle: 'bold',
           align: 'center'
         }
-      ).setOrigin(0.5);
+      ).setOrigin(0.5).setResolution(2);
 
       // Nome da tarefa.
       const taskText = this.scene.add.text(
-        0, -48, '',
+        0, -69, '',
         {
-          fontFamily: 'Arial, Helvetica, sans-serif',
-          fontSize: '15px',
+          fontFamily: MACHINE_UI_FONT,
+          fontSize: '14px',
           color: '#ffffff',
           align: 'center'
         }
-      ).setOrigin(0.5);
+      ).setOrigin(0.5).setResolution(2);
+
+      // Cinco indicadores visuais de progresso, compartilhados pelos puzzles.
+      const progressLights = [];
+      for (let i = 0; i < 5; i++) {
+        const light = this.scene.add.circle(
+          265 + i * 17,
+          -174,
+          5,
+          0x263b40,
+          1
+        );
+        light.setStrokeStyle(2, 0x728994, 1);
+        progressLights.push(light);
+      }
 
       // ELEMENTOS DO PRIMEIRO PUZZLE
 
       const barBackground = this.scene.add.rectangle(
-        0, this.barY, 520, 30, 0x07131d, 1
+        0, this.barY, 520, 34, 0x07131b, 1
       );
-
-      barBackground.setStrokeStyle(2, 0x78909c, 1);
+      barBackground.setStrokeStyle(2, 0x9b7047, 1);
 
       const targetZone = this.scene.add.rectangle(
-        0, this.barY, 100, 24, 0x26a65b, 1
+        0, this.barY, 100, 24, 0x3b8496, 0.88
       );
-
-      targetZone.setStrokeStyle(2, 0x9bffc0, 1);
+      targetZone.setStrokeStyle(2, 0xb9e6eb, 1);
 
       const marker = this.scene.add.rectangle(
-        this.barLeft, this.barY, 8, 42, 0xffffff, 1
+        this.barLeft, this.barY, 8, 46, 0xffe2a0, 1
       );
+      marker.setStrokeStyle(1, 0xffffff, 1);
 
       // ELEMENTOS DO SEGUNDO PUZZLE
 
-      // Círculo interno que representa a área de acerto.
+      // Círculo interno: o tamanho e a tolerância continuam sendo a área de acerto.
       const circleTarget = this.scene.add.circle(
         0,
         30,
         this.circleTargetRadius,
-        0x22c55e,
-        0.18
+        0x3caab8,
+        0.16
       );
-
-      circleTarget.setStrokeStyle(4, 0x5ce08c, 1);
+      circleTarget.setStrokeStyle(3, 0x91dce3, 1);
       circleTarget.setVisible(false);
 
-      // Anel externo que diminuirá de tamanho.
+      // Anel externo maior e mais espesso, que diminui até alcançar o alvo.
       const circleRing = this.scene.add.circle(
         0,
         30,
@@ -375,56 +457,72 @@
         0xffffff,
         0
       );
-
-      circleRing.setStrokeStyle(5, 0xf1c65c, 1);
+      circleRing.setStrokeStyle(4, 0xe5b85d, 1);
       circleRing.setVisible(false);
 
-      // Mensagem de estado.
+      // Área discreta para apresentar o feedback de acerto ou erro.
+      const statusPanel = this.scene.add.rectangle(
+        0, 138, 650, 38, 0x0a1a22, 1
+      );
+      statusPanel.setStrokeStyle(1, 0x607d87, 1);
+
       const statusText = this.scene.add.text(
-        0, 112,
-        'Aguarde o marcador entrar na zona verde.',
+        0, 138,
+        'Aguarde o marcador entrar na faixa iluminada.',
         {
-          fontFamily: 'Arial, Helvetica, sans-serif',
-          fontSize: '17px',
+          fontFamily: MACHINE_UI_FONT,
+          fontSize: '16px',
           color: '#ffffff',
           align: 'center'
         }
-      ).setOrigin(0.5);
+      ).setOrigin(0.5).setResolution(2);
 
       // Instrução.
       const instructionText = this.scene.add.text(
-        0, 151,
+        0, 188,
         'PRESSIONE ESPAÇO NO MOMENTO CERTO',
         {
-          fontFamily: 'Arial, Helvetica, sans-serif',
-          fontSize: '16px',
+          fontFamily: MACHINE_UI_FONT,
+          fontSize: '14px',
           color: '#f2d58a',
           fontStyle: 'bold',
           align: 'center'
         }
-      ).setOrigin(0.5);
+      ).setOrigin(0.5).setResolution(2);
 
       this.ui = {
         titleText,
         descriptionText,
         stageText,
         taskText,
+        progressLights,
         barBackground,
         targetZone,
         marker,
         circleTarget,
         circleRing,
+        statusPanel,
         statusText,
         instructionText
       };
 
       this.uiContainer.add([
         overlay,
+        panelShadow,
         panel,
+        innerFrame,
+        header,
+        headerAccent,
+        ...rivets,
+        ...indicatorLights,
+        upperDivider,
+        lowerDivider,
+        statusPanel,
         titleText,
         descriptionText,
         stageText,
         taskText,
+        ...progressLights,
         barBackground,
         targetZone,
         marker,
@@ -435,9 +533,63 @@
       ]);
     }
 
+    // ATUALIZA AS CINCO LUZES DE PROGRESSO DO PUZZLE ATUAL
+    updateProgressLights(currentStageIndex) {
+      if (!this.ui || !this.ui.progressLights) {
+        return;
+      }
+
+      this.ui.progressLights.forEach((light, index) => {
+        if (index < currentStageIndex) {
+          // Etapa já concluída.
+          light.setFillStyle(0x75bdc7, 1);
+          light.setStrokeStyle(2, 0xd2f0ed, 1);
+        } else if (index === currentStageIndex) {
+          // Etapa atual.
+          light.setFillStyle(0xe1ad4f, 1);
+          light.setStrokeStyle(2, 0xffe5a6, 1);
+        } else {
+          // Etapas que ainda faltam.
+          light.setFillStyle(0x263b40, 1);
+          light.setStrokeStyle(2, 0x728994, 1);
+        }
+      });
+    }
+
+    // REPRODUZ OS EFEITOS SONOROS DOS PUZZLES
+    playMachineSound(key) {
+      // Evita erros caso os arquivos ainda não tenham sido carregados.
+      if (
+        !this.scene.sound ||
+        !this.scene.cache.audio.exists(key)
+      ) {
+        return;
+      }
+
+      this.scene.sound.play(key, { volume: 0.35 });
+    }
+
     // ==========================================
     // PUZZLE 1 — REGULAR A PRESSÃO DA MÁQUINA
     // ==========================================
+
+    // SORTEIA UMA NOVA POSIÇÃO PARA A ÁREA DE ACERTO
+    randomizePressureTarget() {
+      const halfTargetWidth = Math.ceil(this.targetWidth / 2);
+      const minCenter = Math.ceil(this.barLeft + halfTargetWidth);
+      const maxCenter = Math.floor(this.barRight - halfTargetWidth);
+
+      let nextCenter = Phaser.Math.Between(minCenter, maxCenter);
+
+      // Evita repetir exatamente a posição da tentativa anterior.
+      if (minCenter < maxCenter && nextCenter === this.targetCenter) {
+        nextCenter = nextCenter === maxCenter
+          ? nextCenter - 1
+          : nextCenter + 1;
+      }
+
+      this.targetCenter = nextCenter;
+    }
 
     startPressureStage() {
       this.puzzlePhase = 'pressure';
@@ -449,7 +601,7 @@
       this.markerSpeed = stage.speed;
 
       this.targetWidth = stage.targetWidth;
-      this.targetCenter = Phaser.Math.Between(-155, 155);
+      this.randomizePressureTarget();
 
       this.ui.titleText.setText('REGULAR A PRESSÃO DA MÁQUINA');
 
@@ -460,6 +612,7 @@
       this.ui.stageText.setText(
         `PRESSÃO — ETAPA ${this.stageIndex + 1} DE ${this.pressureStages.length}`
       );
+      this.updateProgressLights(this.stageIndex);
 
       this.ui.taskText.setText(stage.name);
 
@@ -489,10 +642,10 @@
 
       this.ui.statusText
         .setColor('#ffffff')
-        .setText('Aguarde o marcador entrar na zona verde.');
+        .setText('Aguarde o marcador entrar na faixa iluminada.');
 
       this.ui.instructionText.setText(
-        'PRESSIONE ESPAÇO QUANDO A PRESSÃO ESTIVER NA FAIXA VERDE'
+        'PRESSIONE ESPAÇO QUANDO A PRESSÃO ESTIVER NA FAIXA ILUMINADA'
       );
 
       this.isFeedback = false;
@@ -533,8 +686,10 @@
       this.isFeedback = true;
 
       if (isSuccessful) {
+        this.playMachineSound('machine-success');
+
         this.ui.statusText
-          .setColor('#8ff0ae')
+          .setColor('#b8e4e8')
           .setText('PRESSÃO AJUSTADA!');
 
         this.ui.instructionText.setText(
@@ -555,6 +710,8 @@
       }
 
       // Erro: permanece na mesma etapa e permite nova tentativa.
+      this.playMachineSound('machine-error');
+
       this.ui.statusText
         .setColor('#ffb4a8')
         .setText('PRESSÃO FORA DA FAIXA! Tente novamente.');
@@ -569,14 +726,18 @@
 
         this.ui.marker.setX(this.markerX);
 
+        // A área de acerto muda de lugar a cada nova tentativa.
+        this.randomizePressureTarget();
+        this.ui.targetZone.setPosition(this.targetCenter, this.barY);
+
         this.isFeedback = false;
 
         this.ui.statusText
           .setColor('#ffffff')
-          .setText('Aguarde o marcador entrar na zona verde.');
+          .setText('Aguarde o marcador entrar na faixa iluminada.');
 
         this.ui.instructionText.setText(
-          'PRESSIONE ESPAÇO QUANDO A PRESSÃO ESTIVER NA FAIXA VERDE'
+          'PRESSIONE ESPAÇO QUANDO A PRESSÃO ESTIVER NA FAIXA ILUMINADA'
         );
       });
     }
@@ -639,8 +800,8 @@
 
       // Restaura a aparência de alvo.
       this.ui.circleTarget
-        .setFillStyle(0x22c55e, 0.18)
-        .setStrokeStyle(4, 0x5ce08c, 1);
+        .setFillStyle(0x3caab8, 0.16)
+        .setStrokeStyle(3, 0x91dce3, 1);
 
       this.ui.circleTarget.setVisible(true);
       this.ui.circleRing.setVisible(true);
@@ -648,6 +809,7 @@
       this.ui.stageText.setText(
         `ESTABILIZAÇÃO — ETAPA ${this.circleStageIndex + 1} DE ${this.circleStages.length}`
       );
+      this.updateProgressLights(this.circleStageIndex);
 
       this.ui.statusText
         .setColor('#ffffff')
@@ -725,24 +887,25 @@
     // ACERTO DO CÍRCULO
     registerCircleSuccess() {
       this.isFeedback = true;
+      this.playMachineSound('machine-success');
 
       // O anel desaparece e o alvo destaca o acerto.
       this.ui.circleRing.setVisible(false);
 
       this.ui.circleTarget
-        .setFillStyle(0x22c55e, 0.42)
-        .setStrokeStyle(4, 0x9bffc0, 1);
+        .setFillStyle(0x3caab8, 0.38)
+        .setStrokeStyle(3, 0xc5f0ed, 1);
 
       this.ui.statusText
-        .setColor('#8ff0ae')
+        .setColor('#b8e4e8')
         .setText('ESTABILIDADE AUMENTADA!');
 
       this.ui.instructionText.setText(
         'PREPARANDO O PRÓXIMO AJUSTE...'
       );
 
-      // Pausa de 400 ms antes do próximo círculo.
-      this.scene.time.delayedCall(400, () => {
+      // Pausa de 650 ms antes do próximo círculo.
+      this.scene.time.delayedCall(650, () => {
         this.circleStageIndex++;
 
         if (
@@ -763,12 +926,13 @@
       }
 
       this.isFeedback = true;
+      this.playMachineSound('machine-error');
 
       this.ui.circleRing.setVisible(false);
 
       this.ui.circleTarget
         .setFillStyle(0xd94b4b, 0.20)
-        .setStrokeStyle(4, 0xff9999, 1);
+        .setStrokeStyle(3, 0xff9999, 1);
 
       this.ui.statusText
         .setColor('#ffb4a8')
@@ -787,6 +951,7 @@
     // CONCLUSÃO DA FASE
     showVictory() {
       this.isCompleted = true;
+      this.updateProgressLights(5);
 
       this.scene.machinePuzzleCompleted = true;
 
@@ -812,7 +977,7 @@
       this.ui.circleRing.setVisible(false);
 
       this.ui.statusText
-        .setColor('#9bffc0')
+        .setColor('#d9c08f')
         .setText('PARABÉNS! Você concluiu a fase.');
 
       this.ui.instructionText.setText('');
