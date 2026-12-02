@@ -1035,7 +1035,7 @@ class PrototypeScene extends Phaser.Scene {
     }
 
     // CRIAÇÃO DA MARIE //
-    this.player = this.physics.add.sprite(5800, 450, 'marie-idle', 0);
+    this.player = this.physics.add.sprite(100, 450, 'marie-idle', 0);
 
     // Escala 2 (64x64)
     this.player.setScale(2);
