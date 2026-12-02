@@ -163,6 +163,8 @@ const MENU_RETURN_FADE_MS = 500;
 // Fonte da mensagem "Pressione qualquer tecla"
 const PRESS_KEY_FONT = '"Pixelify Sans", Arial, sans-serif';
 
+const RESEARCH_HUD_FONT = '"Silkscreen", monospace';
+
 // CONFIGURAÇÃO DOS CRÉDITOS //
 
 const CREDITS_FONT = PRESS_KEY_FONT;
@@ -760,6 +762,8 @@ class PrototypeScene extends Phaser.Scene {
 
     this.load.audio('machine-success', 'sfx/machine_success.wav');
     this.load.audio('machine-error', 'sfx/machine_error.wav');
+
+    this.load.image('research-hud-divider', 'assets/barra_pesquisa.png');
 
   }
 
@@ -1370,7 +1374,7 @@ class PrototypeScene extends Phaser.Scene {
     this.isInvulnerable = false;
 
     // Exibe os corações do jogador.
-    this.lifeHud = this.add.sprite(-20, 100, 'life-hearts', 0);
+    this.lifeHud = this.add.sprite(20, 100, 'life-hearts', 0);
 
     this.lifeHud.setOrigin(0, 0);
     this.lifeHud.setScale(3);
@@ -1726,23 +1730,56 @@ class PrototypeScene extends Phaser.Scene {
     );
   }
     // CONTADOR FIXO NA TELA
-    this.researchHud = this.add.text(
-      VIEW_WIDTH - 16,
-      14,
-      'PESQUISA: 0/3',
-      {
-        fontFamily: PRESS_KEY_FONT,
-        fontSize: '18px',
-        color: '#ffffff',
-        backgroundColor: '#172554',
-        padding: { x: 9, y: 7 }
-      }
-    );
+        this.researchTitleHud = this.add.text(
+          43,
+          35,
+          'PESQUISA',
+          {
+            fontFamily: RESEARCH_HUD_FONT,
+            fontSize: '16px',
+            color: '#f6edda',
+            fontStyle: 'bold'
+          }
+        );
 
-    this.researchHud
-      .setOrigin(1, 0)
-      .setScrollFactor(0)
-      .setDepth(300);
+        this.researchTitleHud
+          .setOrigin(0, 0)
+          .setScrollFactor(0)
+          .setDepth(300)
+          .setResolution(2);
+
+        // O contador fica imediatamente à direita da palavra PESQUISA.
+        // A posição usa a largura real do texto para evitar sobreposição.
+        this.researchCountHud = this.add.text(
+          this.researchTitleHud.x + this.researchTitleHud.width + 12,
+          35,
+          '0/3',
+          {
+            fontFamily: RESEARCH_HUD_FONT,
+            fontSize: '16px',
+            color: '#f6edda'
+          }
+        );
+
+        this.researchCountHud
+          .setOrigin(0, 0)
+          .setScrollFactor(0)
+          .setDepth(300)
+          .setResolution(2);
+
+        // Ornamento horizontal abaixo do título e do contador.
+        this.researchHudDivider = this.add.image(
+          15,
+          55,
+          'research-hud-divider'
+        );
+
+        this.researchHudDivider
+          .setOrigin(0, 0)
+          .setDisplaySize(210, 48)
+          .setScrollFactor(0)
+          .setDepth(300);
+
 
     // DOCUMENTO COMPLETO
     // Permanece oculto até a coleta dos três fragmentos.
@@ -1784,8 +1821,8 @@ class PrototypeScene extends Phaser.Scene {
 
     this.researchFragmentsCollected++;
     // Atualiza o contador.
-    this.researchHud.setText(
-      `PESQUISA: ${this.researchFragmentsCollected}/3`
+    this.researchCountHud.setText(
+      `${this.researchFragmentsCollected}/3`
     );
     console.log(
       `Fragmento ${fragmentIndex} coletado: ${this.researchFragmentsCollected}/3`
@@ -1796,9 +1833,10 @@ class PrototypeScene extends Phaser.Scene {
       this.researchFragmentsCollected === RESEARCH_FRAGMENT_POSITIONS.length
     ) {
       this.researchComplete = true;
-      this.researchHud
-        .setText('PESQUISA COMPLETA!')
-        .setColor('#b9ffc9');
+      this.researchTitleHud.setColor('#e2b95b');
+            this.researchCountHud
+              .setText('3/3')
+              .setColor('#e2b95b');
       // Exibe o documento reconstruído.
       this.researchCompleteIcon.setVisible(true);
       this.tweens.add({
