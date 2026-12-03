@@ -1,5 +1,40 @@
 'use strict';
 
+  // CORREÇÃO DE COMPATIBILIDADE — GAMEPAD PHASER 3.90.0
+  (() => {
+    const GamepadPlugin = Phaser.Input.Gamepad.GamepadPlugin;
+    const prototype = GamepadPlugin.prototype;
+
+    // Evita aplicar a correção mais de uma vez.
+    if (prototype.__correCurieGamepadFix) {
+      return;
+    }
+
+    const originalStopListeners = prototype.stopListeners;
+
+    prototype.stopListeners = function () {
+      // Guarda a lista original de controles.
+      const originalGamepads = this.gamepads;
+
+      // Remove temporariamente as posições vazias.
+      if (Array.isArray(originalGamepads)) {
+        this.gamepads = originalGamepads.filter(Boolean);
+      }
+
+      try {
+        // Executa o método original do Phaser.
+        return originalStopListeners.call(this);
+
+      } finally {
+        // Restaura a lista original, preservando os índices.
+        this.gamepads = originalGamepads;
+      }
+    };
+
+    prototype.__correCurieGamepadFix = true;
+
+    console.log('Correção de compatibilidade do Gamepad aplicada.');
+  })();
 
 // CONFIGURAÇÕES GERAIS //
 
