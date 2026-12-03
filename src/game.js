@@ -43,6 +43,7 @@ const PLAYER_DRAG = 1000;
 const JUMP_SPEED = 520;
 
 const DAMAGE_INVULNERABILITY_MS = 1000;
+const PARRY_COOLDOWN_MS = 500;
 
 // CONFIGURAÇÃO DA TELA DE DERROTA //
 
@@ -194,8 +195,29 @@ const GLOW_FADE_MS = 300;
 const SLIME_SPAWN_Y_OFFSET = 8;
 
 // FRASCO //
-const BOTTLE_SCALE = 0.2;
+const BOTTLE_SCALE = 0.175;
 const BOTTLE_FEET_Y = 502;
+
+// EFEITOS SONOROS //
+const SFX_VOLUMES = {
+  'sfx-ui-click': 0.8,
+  'sfx-credits-exit': 1,
+  'sfx-run': 1,
+  'sfx-parry': 0.35,
+  'sfx-slime-shot': 0.25,
+  'sfx-bottle-shot': 0.7,
+  'bgm-game': 0.3,
+  'sfx-collect': 0.7,
+  'sfx-collect-complete': 0.5,
+  'sfx-game-over': 0.6
+};
+
+function playSfx(scene, key) {
+  if (!scene.sound || !scene.cache.audio.exists(key)) {
+    return;
+  }
+  scene.sound.play(key, { volume: SFX_VOLUMES[key] ?? 0.5 });
+}
 
 class IntroScene extends Phaser.Scene {
 
@@ -225,6 +247,9 @@ class IntroScene extends Phaser.Scene {
       frameWidth: 200,
       frameHeight: 100
     });
+
+    this.load.audio('sfx-ui-click', 'sfx/click_botao.wav');
+    this.load.audio('sfx-credits-exit', 'sfx/saida_tela_creditos.mp3');
   }
 
   create() {
@@ -555,7 +580,10 @@ class IntroScene extends Phaser.Scene {
 
     // Clique (opcional)
     if (onClick) {
-      button.on('pointerdown', () => onClick(button));
+      button.on('pointerdown', () => {
+        playSfx(this, 'sfx-ui-click');
+        onClick(button);
+      });
     }
 
     return button;
@@ -673,6 +701,7 @@ class IntroScene extends Phaser.Scene {
       }
       this.creditsClosing = true;
       this.input.keyboard.off('keydown-ESC', close);
+      playSfx(this, 'sfx-credits-exit');
 
       // O texto some e, logo depois, o retângulo diminui a escala para 0
       this.tweens.add({
@@ -803,6 +832,16 @@ class PrototypeScene extends Phaser.Scene {
       frameHeight: 32
     });
 
+    MachineSystem.preload(this);
+
+    this.load.audio('sfx-run', 'sfx/corrida.mp3');
+    this.load.audio('sfx-parry', 'sfx/parry_som2.mp3');
+    this.load.audio('sfx-slime-shot', 'sfx/slime_atirando.wav');
+    this.load.audio('sfx-bottle-shot', 'sfx/frasco_atirando.wav');
+    this.load.audio('bgm-game', 'sfx/fundo3.ogg');
+    this.load.audio('sfx-collect', 'sfx/coletavel_som.mp3');
+    this.load.audio('sfx-collect-complete', 'sfx/coletavel_completo_som.mp3');
+
   }
 
 
@@ -826,8 +865,6 @@ class PrototypeScene extends Phaser.Scene {
     createRectangleTexture(this, 'ground-placeholder', 600, 40, 0x315c42);
     createSlimePuddleTexture(this);
     createBottleDropTexture(this);
-
-    // CRIAÇÃO DO CHÃO E DAS PLATAFORMAS //
 
     // CRIAÇÃO DO CHÃO E DAS PLATAFORMAS //
     this.platforms = this.physics.add.staticGroup();
@@ -998,8 +1035,6 @@ class PrototypeScene extends Phaser.Scene {
       texture.refresh();
     }
 
-
-
     // CRIAÇÃO DA TEXTURA TEMPORÁRIA DO RESPINGO
     function createBottleDropTexture(scene) {
       const graphics = scene.make.graphics({
@@ -1007,11 +1042,11 @@ class PrototypeScene extends Phaser.Scene {
         y: 0,
         add: false
       });
-      // Corpo principal do respingo.
-      graphics.fillStyle(0x39b54a, 1);
+      // Corpo principal do respingo (roxo #AE7AF1).
+      graphics.fillStyle(0xae7af1, 1);
       graphics.fillEllipse(6, 8, 10, 14);
-      // Região mais clara.
-      graphics.fillStyle(0xb7ff77, 1);
+      // Região mais clara (tom claro do mesmo roxo).
+      graphics.fillStyle(0xddc8fb, 1);
       graphics.fillEllipse(5, 5, 5, 5);
       graphics.generateTexture('bottle-drop', 12, 16);
       graphics.destroy();
@@ -1397,59 +1432,35 @@ class PrototypeScene extends Phaser.Scene {
     });
 
     // SISTEMA DE CONTROLE GAMEPAD
-    // Referência ao controle conectado.
-    this.gamepad = null;
-
-    // Detecta quando um controle é conectado.
-    this.input.gamepad.on('connected', (pad) => {
-      this.gamepad = pad;
-
-      console.log('Controle conectado:', pad.id);
-    });
-
-    // Detecta quando um controle é desconectado.
-    this.input.gamepad.on('disconnected', (pad) => {
-      console.log('Controle desconectado:', pad.id);
-
-      // Atualiza a referência caso outro controle continue conectado.
-      if (this.gamepad && this.gamepad.index === pad.index) {
-        this.gamepad = this.input.gamepad.pad1 ?? null;
-      }
-    });
-
-    // Verifica se já existe um controle disponível.
+    // Referência ao primeiro controle conectado.
     this.gamepad = this.input.gamepad.pad1 ?? null;
 
-    if (this.gamepad) {
-      console.log('Controle já disponível:', this.gamepad.id);
-    }
+    // Estado de conexão.
+    this.gamepadWasConnected = !!this.gamepad;
 
-    // SISTEMA DE CONTROLE GAMEPAD
-    // Referência ao controle conectado.
-    this.gamepad = null;
+    // Estados dos botões.
+    // Servem para detectar somente o momento em que são pressionados.
+    this.gamepadAWasDown = !!this.gamepad?.A;
+    this.gamepadXWasDown = !!this.gamepad?.X;
+    this.gamepadYWasDown = !!this.gamepad?.Y;
 
-    // Detecta quando um controle é conectado.
-    this.input.gamepad.on('connected', (pad) => {
-      this.gamepad = pad;
+    // Estados compartilhados com o sistema da máquina.
+    this.gamepadAJustPressed = false;
+    this.gamepadYJustPressed = false;
 
-      console.log('Controle conectado:', pad.id);
-    });
+    // Diagnóstico inicial.
+    console.log(
+      'Gamepad Plugin habilitado:',
+      !!this.input.gamepad
+    );
 
-    // Detecta quando um controle é desconectado.
-    this.input.gamepad.on('disconnected', (pad) => {
-      console.log('Controle desconectado:', pad.id);
-
-      // Atualiza a referência caso outro controle continue conectado.
-      if (this.gamepad && this.gamepad.index === pad.index) {
-        this.gamepad = this.input.gamepad.pad1 ?? null;
-      }
-    });
-
-    // Verifica se já existe um controle disponível.
-    this.gamepad = this.input.gamepad.pad1 ?? null;
+    console.log(
+      'Controles reconhecidos pelo Phaser:',
+      this.input.gamepad.total
+    );
 
     if (this.gamepad) {
-      console.log('Controle já disponível:', this.gamepad.id);
+      console.log('Controle reconhecido:', this.gamepad.id);
     }
 
     // CONTROLES AO SAIR DA TELA CHEIA //
@@ -1513,13 +1524,41 @@ class PrototypeScene extends Phaser.Scene {
 
     this.updateLifeHud();
 
+    this.runSound = this.cache.audio.exists('sfx-run')
+      ? this.sound.add('sfx-run', { loop: true, volume: SFX_VOLUMES['sfx-run'] })
+      : null;
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      if (this.runSound) {
+        this.runSound.stop();
+        this.runSound.destroy();
+        this.runSound = null;
+      }
+
+      if (this.bgMusic) {
+        this.bgMusic.stop();
+        this.bgMusic.destroy();
+        this.bgMusic = null;
+      }
+    });
+
+    // Música de fundo: criada e tocada uma vez, quando a partida começa
+    this.bgMusic = this.cache.audio.exists('bgm-game')
+      ? this.sound.add('bgm-game', { loop: true, volume: SFX_VOLUMES['bgm-game'] })
+      : null;
+
+    if (this.bgMusic) {
+      this.bgMusic.play();
+    }
+
     // SISTEMA DE PARRY
     this.isParrying = false;
+    this.nextParryTime = 0;
 
     // SISTEMA DA MÁQUINA FINAL
     this.machineSystem = new window.MachineSystem(this, {
       x: WORLD_WIDTH - 250,
-      y: 434,
+      y: 444,
       interactionRange: 110,
       interactionVerticalRange: 95
     });
@@ -1537,19 +1576,69 @@ class PrototypeScene extends Phaser.Scene {
     // Atualiza o paralaxe do plano de fundo.
     this.updateParallax();
 
+    // LEITURA DO CONTROLE GAMEPAD
+    // Consulta o primeiro controle disponível.
+    const pad = this.input.gamepad?.pad1 ?? null;
+
+    // Detecta conexão e desconexão mesmo sem depender do evento.
+    if (pad && !this.gamepadWasConnected) {
+      console.log('Controle reconhecido pelo Phaser:', pad.id);
+    } else if (!pad && this.gamepadWasConnected) {
+      console.log('Controle desconectado.');
+    }
+    this.gamepadWasConnected = !!pad;
+    this.gamepad = pad;
+
+    // BOTÕES DE AÇÃO
+    const gamepadAIsDown = !!pad?.A;
+    const gamepadXIsDown = !!pad?.X;
+    const gamepadYIsDown = !!pad?.Y;
+
+    // Detecta somente o primeiro frame do pressionamento.
+    const gamepadJumpJustPressed =
+      gamepadAIsDown && !this.gamepadAWasDown;
+    const gamepadParryJustPressed =
+      gamepadXIsDown && !this.gamepadXWasDown;
+    const gamepadInteractJustPressed =
+      gamepadYIsDown && !this.gamepadYWasDown;
+
+    // Guarda o estado atual para a próxima atualização.
+    this.gamepadAWasDown = gamepadAIsDown;
+    this.gamepadXWasDown = gamepadXIsDown;
+    this.gamepadYWasDown = gamepadYIsDown;
+
+    // Disponibiliza os pressionamentos para a máquina.
+    this.gamepadAJustPressed = gamepadJumpJustPressed;
+    this.gamepadYJustPressed = gamepadInteractJustPressed;
+
+    // MOVIMENTAÇÃO
+    // Analógico esquerdo.
+    const stickX = pad?.leftStick?.x ?? 0;
+    // Direcional digital.
+    const gamepadLeft = !!pad?.left || stickX < -0.2;
+    const gamepadRight = !!pad?.right || stickX > 0.2;
+
     // ATUALIZAÇÃO DA MÁQUINA FINAL
     this.machineSystem.update(delta);
     // Impede os controles de Marie durante o puzzle
     // e depois da conclusão da fase.
     if (this.machineSystem.blocksPlayerControls) {
+      this.updateRunSound(false);
       return;
     }
 
-    // MOVIMENTAÇÃO HORIZONTAL //
-    if (this.keys.left.isDown) {
+    // MOVIMENTAÇÃO HORIZONTAL - TECLADO E GAMEPAD //
+    // Combina os controles do teclado com os do Xbox.
+    const moveLeft =
+      this.keys.left.isDown || gamepadLeft;
+    const moveRight =
+      this.keys.right.isDown || gamepadRight;
+
+    // Movimenta somente quando existe uma direção definida.
+    if (moveLeft && !moveRight) {
       this.player.body.setAccelerationX(-PLAYER_ACCELERATION);
       this.player.setFlipX(true);
-    } else if (this.keys.right.isDown) {
+    } else if (moveRight && !moveLeft) {
       this.player.body.setAccelerationX(PLAYER_ACCELERATION);
       this.player.setFlipX(false);
     } else {
@@ -1561,8 +1650,12 @@ class PrototypeScene extends Phaser.Scene {
       this.player.body.blocked.down ||
       this.player.body.touching.down;
 
-    // PULO DO JOGADOR //
-    if (Phaser.Input.Keyboard.JustDown(this.keys.jump) && isOnGround) {
+    // PULO DO JOGADOR - TECLADO E GAMEPAD //
+    const jumpJustPressed =
+      Phaser.Input.Keyboard.JustDown(this.keys.jump) ||
+      gamepadJumpJustPressed;
+
+    if (jumpJustPressed && isOnGround) {
       this.isLanding = false;
       this.player.setVelocityY(-JUMP_SPEED);
     }
@@ -1592,6 +1685,7 @@ class PrototypeScene extends Phaser.Scene {
     const isMoving = Math.abs(this.player.body.velocity.x) > 10;
     const isGoingUp = this.player.body.velocity.y < 0;
     const isAirborne = !isOnGround || isGoingUp;
+    this.updateRunSound(isMoving && !isAirborne && !this.isLanding);
 
     // O parry só "está ativo" enquanto a animação dele estiver tocando
     const isParryAnimating =
@@ -1696,8 +1790,8 @@ class PrototypeScene extends Phaser.Scene {
         this.time.now + this.bottleAttack.cooldown;
     }
 
-    // ATIVAÇÃO DA TECLA DE PARRY //
-    if (Phaser.Input.Keyboard.JustDown(this.keys.parry)) {
+    // ATIVAÇÃO DO PARRY - TECLADO E GAMEPAD //
+    if (Phaser.Input.Keyboard.JustDown(this.keys.parry) || gamepadParryJustPressed) {
       this.activateParry();
     }
 
@@ -1855,16 +1949,17 @@ class PrototypeScene extends Phaser.Scene {
         repeat: -1,
         ease: 'Sine.easeInOut'
       });
-
-      // Detecta quando Marie coleta um documento.
-      this.physics.add.overlap(
-        this.player,
-        this.researchFragments,
-        this.collectResearchFragment,
-        null,
-        this
-      );
     }
+
+    // Detecta quando Marie coleta um documento.
+    this.physics.add.overlap(
+      this.player,
+      this.researchFragments,
+      this.collectResearchFragment,
+      null,
+      this
+    );
+
     // CONTADOR FIXO NA TELA
     this.researchTitleHud = this.add.text(
       43,
@@ -1981,217 +2076,12 @@ class PrototypeScene extends Phaser.Scene {
         duration: 350,
         ease: 'Linear'
       });
+
+      playSfx(this, 'sfx-collect-complete');
       console.log('Todos os fragmentos da pesquisa foram recuperados!');
-    }
-  }
-
-  // SISTEMA DE DOCUMENTOS COLETÁVEIS
-  createResearchCollectibles() {
-    this.researchFragmentsCollected = 0;
-    this.researchComplete = false;
-    // Grupo que armazenará os documentos.
-    this.researchFragments = this.physics.add.staticGroup();
-    // Criação dos três fragmentos.
-    for (const fragmentConfig of RESEARCH_FRAGMENT_POSITIONS) {
-      const fragment = this.researchFragments.create(
-        fragmentConfig.x,
-        fragmentConfig.y,
-        fragmentConfig.key
-      );
-
-      // Define o tamanho visual.
-      fragment.setDisplaySize(
-        RESEARCH_FRAGMENT_DISPLAY_SIZE,
-        RESEARCH_FRAGMENT_DISPLAY_SIZE
-      );
-      fragment.setDepth(3);
-
-      // CONTORNO BRANCO DO DOCUMENTO
-      const glow = this.add.image(
-        fragment.x,
-        fragment.y,
-        fragmentConfig.key
-      );
-      // Apenas 2 pixels maiores que o documento.
-      // Isso cria uma borda fina.
-      glow.setDisplaySize(
-        RESEARCH_FRAGMENT_DISPLAY_SIZE + 3.5,
-        RESEARCH_FRAGMENT_DISPLAY_SIZE + 3.5
-      );
-
-      // Silhueta branca.
-      glow.setTintFill(0xffffff);
-      // Branco intenso.
-      glow.setAlpha(0.85);
-      // Mantém o contorno atrás do documento.
-      glow.setDepth(2);
-      // Guarda a referência para remover na coleta.
-      fragment.setData('glow', glow);
-      // Guarda a identificação do fragmento.
-      fragment.setData('fragmentIndex', fragmentConfig.index);
-      // Atualiza a área de colisão depois de redimensionar a imagem.
-      fragment.refreshBody();
-
-
-      // ROTAÇÃO HORIZONTAL DO DOCUMENTO
-      // Guarda a escala original.
-      const fragmentScaleX = fragment.scaleX;
-      const glowScaleX = glow.scaleX;
-      // Faz o documento virar de lado.
-      this.tweens.add({
-        targets: fragment,
-        scaleX: -fragmentScaleX,
-        duration: 1000,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut'
-      });
-      // O contorno acompanha o movimento.
-      this.tweens.add({
-        targets: glow,
-        scaleX: -glowScaleX,
-        duration: 1000,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut'
-      });
-
-      // PULSAÇÃO DISCRETA DO CONTORNO
-      this.tweens.add({
-        targets: glow,
-        alpha: 1,
-        duration: 1200,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut'
-      });
-
-      // Detecta quando Marie coleta um documento.
-      this.physics.add.overlap(
-        this.player,
-        this.researchFragments,
-        this.collectResearchFragment,
-        null,
-        this
-      );
-    }
-    // CONTADOR FIXO NA TELA
-    this.researchTitleHud = this.add.text(
-      43,
-      35,
-      'PESQUISA',
-      {
-        fontFamily: RESEARCH_HUD_FONT,
-        fontSize: '16px',
-        color: '#f6edda',
-        fontStyle: 'bold'
-      }
-    );
-
-    this.researchTitleHud
-      .setOrigin(0, 0)
-      .setScrollFactor(0)
-      .setDepth(300)
-      .setResolution(2);
-
-    // O contador fica imediatamente à direita da palavra PESQUISA.
-    // A posição usa a largura real do texto para evitar sobreposição.
-    this.researchCountHud = this.add.text(
-      this.researchTitleHud.x + this.researchTitleHud.width + 12,
-      35,
-      '0/3',
-      {
-        fontFamily: RESEARCH_HUD_FONT,
-        fontSize: '16px',
-        color: '#f6edda'
-      }
-    );
-
-    this.researchCountHud
-      .setOrigin(0, 0)
-      .setScrollFactor(0)
-      .setDepth(300)
-      .setResolution(2);
-
-    // Ornamento horizontal abaixo do título e do contador.
-    this.researchHudDivider = this.add.image(
-      15,
-      55,
-      'research-hud-divider'
-    );
-
-    this.researchHudDivider
-      .setOrigin(0, 0)
-      .setDisplaySize(210, 48)
-      .setScrollFactor(0)
-      .setDepth(300);
-
-
-    // DOCUMENTO COMPLETO
-    // Permanece oculto até a coleta dos três fragmentos.
-    this.researchCompleteIcon = this.add.image(
-      VIEW_WIDTH - 25,
-      72,
-      'research-document-complete'
-    );
-
-    this.researchCompleteIcon
-      .setOrigin(1, 0)
-      .setDisplaySize(34, 44)
-      .setScrollFactor(0)
-      .setDepth(300)
-      .setAlpha(0)
-      .setVisible(false);
-  }
-
-  // COLETA DE UM FRAGMENTO
-  collectResearchFragment(player, fragment) {
-    if (!fragment.active) {
-      return;
-    }
-    const fragmentIndex = fragment.getData('fragmentIndex');
-
-    // Interrompe as animações do documento.
-    this.tweens.killTweensOf(fragment);
-    // Recupera o brilho associado ao documento.
-    const glow = fragment.getData('glow');
-
-    // Interrompe e remove o brilho.
-    if (glow) {
-      this.tweens.killTweensOf(glow);
-      glow.destroy();
-    }
-
-    // Desativa o documento e sua área de contato.
-    fragment.disableBody(true, true);
-
-    this.researchFragmentsCollected++;
-    // Atualiza o contador.
-    this.researchCountHud.setText(
-      `${this.researchFragmentsCollected}/3`
-    );
-    console.log(
-      `Fragmento ${fragmentIndex} coletado: ${this.researchFragmentsCollected}/3`
-    );
-    // Verifica se os três documentos foram encontrados.
-    if (
-      !this.researchComplete &&
-      this.researchFragmentsCollected === RESEARCH_FRAGMENT_POSITIONS.length
-    ) {
-      this.researchComplete = true;
-      this.researchTitleHud.setColor('#e2b95b');
-      this.researchCountHud
-        .setText('3/3')
-        .setColor('#e2b95b');
-      // Exibe o documento reconstruído.
-      this.researchCompleteIcon.setVisible(true);
-      this.tweens.add({
-        targets: this.researchCompleteIcon,
-        alpha: 1,
-        duration: 350,
-        ease: 'Linear'
-      });
-      console.log('Todos os fragmentos da pesquisa foram recuperados!');
+    } else {
+      // Coleta comum
+      playSfx(this, 'sfx-collect');
     }
   }
 
@@ -2286,11 +2176,26 @@ class PrototypeScene extends Phaser.Scene {
   }
 
   // DERROTA: CONGELA A FASE E ESCURECE A TELA //
+  updateRunSound(shouldPlay) {
+    if (!this.runSound) {
+      return;
+    }
+    if (shouldPlay && !this.runSound.isPlaying) {
+      this.runSound.play();
+    } else if (!shouldPlay && this.runSound.isPlaying) {
+      this.runSound.stop();
+    }
+  }
+
   startDefeat() {
     if (this.isDefeated) {
       return;
     }
     this.isDefeated = true;
+    this.updateRunSound(false);
+    if (this.bgMusic) {
+      this.bgMusic.stop();
+    }
 
     // Para a física (personagem, inimigos, projéteis e respingos)
     this.physics.pause();
@@ -2358,6 +2263,7 @@ class PrototypeScene extends Phaser.Scene {
     if (!this.isSlimeAlive(slime)) {
       return;
     }
+    playSfx(this, 'sfx-slime-shot');
 
     // Descobre em qual direção Marie está.
     const direction = this.player.x < slime.x ? -1 : 1;
@@ -2369,14 +2275,6 @@ class PrototypeScene extends Phaser.Scene {
       'slime-projectile',
       0
     );
-
-    // Arte de 32 × 32 desenhada em escala 2
-    projectile.setScale(2);
-    projectile.body.updateFromGameObject();
-
-    // Área de colisão: 12 × 12 px de pixel art e 24x24 no game
-    projectile.body.setSize(12, 12);
-    projectile.body.setOffset(10, 10);
 
     // Arte de 32 × 32 desenhada em escala 2
     projectile.setScale(2);
@@ -2473,6 +2371,7 @@ class PrototypeScene extends Phaser.Scene {
       // Inverte a direção horizontal do projétil.
       projectile.setVelocityX(-projectile.body.velocity.x);
       projectile.setFlipX(projectile.body.velocity.x < 0);
+      playSfx(this, 'sfx-parry');
       console.log('Projétil refletido!');
       return;
     }
@@ -2495,6 +2394,7 @@ class PrototypeScene extends Phaser.Scene {
   breakSlimeProjectile(projectile) {
     // Impede executar a quebra mais de uma vez.
     if (!projectile.active || projectile.getData('isBreaking')) {
+
       return;
     }
     projectile.setData('isBreaking', true);
@@ -2512,6 +2412,7 @@ class PrototypeScene extends Phaser.Scene {
     });
   }
 
+  // MORTE DO SLIME //
   // MORTE DO SLIME //
   killSlime(slime) {
     // Impede executar a morte mais de uma vez.
@@ -2540,10 +2441,12 @@ class PrototypeScene extends Phaser.Scene {
 
   // SISTEMA DE PARRY - PT2 //
   activateParry() {
-    // Impede reativar o parry enquanto ele estiver ativo.
-    if (this.isParrying) {
+    // Impede reativar o parry enquanto ele estiver ativo ou em Cooldown.
+    if (this.isParrying || this.time.now < this.nextParryTime) {
       return;
     }
+    // Define quando o próximo parry poderá ser ativado.
+    this.nextParryTime = this.time.now + PARRY_COOLDOWN_MS;
 
     // Ativa a janela de defesa.
     this.isParrying = true;
@@ -2554,6 +2457,7 @@ class PrototypeScene extends Phaser.Scene {
     // o evento de fim do pouso nunca dispararia e isLanding ficaria preso em true.
     this.isLanding = false;
     this.player.play('marie-parry');
+    playSfx(this, 'sfx-parry');
 
     // Desativa a defesa depois de 100 milissegundos.
     this.time.delayedCall(100, () => {
@@ -2617,6 +2521,7 @@ class PrototypeScene extends Phaser.Scene {
     if (!this.bottle.active) {
       return;
     }
+    playSfx(this, 'sfx-bottle-shot');
 
     // Posição inicial dos respingos.
     const startY = this.bottle.y - 28;
@@ -2721,6 +2626,10 @@ class GameOverScene extends Phaser.Scene {
       frameWidth: 401,
       frameHeight: 100
     });
+
+    this.load.audio('sfx-ui-click', 'sfx/click_botao.wav');
+    this.load.audio('sfx-game-over', 'sfx/game_over.wav');
+
   }
 
   create() {
@@ -2860,6 +2769,7 @@ class GameOverScene extends Phaser.Scene {
 
   // TEXTO "VOCÊ PERDEU" COM TRANSIÇÃO DE OPACIDADE //
   showDeathImage() {
+    playSfx(this, 'sfx-game-over');
     const image = this.add
       .image(VIEW_WIDTH / 2, GAMEOVER_IMAGE_Y, 'go-death-text')
       .setOrigin(481 / 959, 280 / 540)
@@ -3022,7 +2932,12 @@ class GameOverScene extends Phaser.Scene {
       }
     });
 
-    button.on('pointerdown', () => onClick(button));
+    button.on('pointerdown', () => {
+      if (!this.isLeaving) {
+        playSfx(this, 'sfx-ui-click');
+      }
+      onClick(button);
+    });
 
     return button;
   }
