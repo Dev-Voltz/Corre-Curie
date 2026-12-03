@@ -19,7 +19,7 @@
         totalFragmentos: 3,
 
         notas: [
-            { nota: 'S', minimo: 850 },
+            { nota: 'S', minimo: 950 },
             { nota: 'A', minimo: 650 },
             { nota: 'B', minimo: 470 },
             { nota: 'C', minimo: 310 },
