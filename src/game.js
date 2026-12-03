@@ -814,6 +814,10 @@ class PrototypeScene extends Phaser.Scene {
     // ESTADO DE DERROTA
     this.isDefeated = false;
 
+    // ESTADO DO RANKING
+    this.isLevelCompleted = false;
+    this.enemiesDefeated = 0;
+
     // PREPARAÇÃO DAS TEXTURAS //
 
     // Texturas temporárias feitas pelo próprio Phaser.
@@ -1492,6 +1496,9 @@ class PrototypeScene extends Phaser.Scene {
       interactionVerticalRange: 95
     });
 
+    // INÍCIO DO CRONÔMETRO DA PARTIDA
+    this.gameStartedAt = this.time.now;
+
   }
 
   // ATUALIZAÇÃO DA CENA //
@@ -1549,6 +1556,11 @@ class PrototypeScene extends Phaser.Scene {
 
     // ATUALIZAÇÃO DA MÁQUINA FINAL
     this.machineSystem.update(delta);
+    // VERIFICAÇÃO DA CONCLUSÃO DA FASE
+    if (this.machineSystem.isCompleted && !this.isLevelCompleted) {
+      this.finishLevel();
+      return;
+    }
     // Impede os controles de Marie durante o puzzle
     // e depois da conclusão da fase.
     if (this.machineSystem.blocksPlayerControls) {
@@ -2290,6 +2302,7 @@ class PrototypeScene extends Phaser.Scene {
       return;
     }
     slime.setData('isDying', true);
+    this.enemiesDefeated++;
 
     // Cancela o aviso de ataque, para o slime e desliga sua colisão.
     slime.clearTint();
@@ -2451,6 +2464,43 @@ class PrototypeScene extends Phaser.Scene {
     }
     console.log('Frasco lançou seis respingos!');
 
+  }
+
+  // FINALIZAÇÃO DA FASE E ENVIO DOS DADOS AO RANKING
+  finishLevel() {
+    if (this.isLevelCompleted) {
+      return;
+    }
+
+    this.isLevelCompleted = true;
+    // Calcula o tempo total da partida.
+    const timeMs = this.time.now - this.gameStartedAt;
+    // Reúne os dados necessários para o ranking.
+    const stats = {
+      livesRemaining: this.lives,
+      maxLives: 3,
+      enemiesDefeated: this.enemiesDefeated,
+      totalEnemies: this.slimes.length,
+      collectiblesCollected: this.researchFragmentsCollected,
+      totalCollectibles: RESEARCH_FRAGMENT_POSITIONS.length,
+      timeMs: timeMs
+    };
+
+    // Congela a gameplay.
+    this.physics.pause();
+    // Mantém a mensagem de vitória da máquina visível por um instante.
+    this.time.delayedCall(1800, () => {
+      this.cameras.main.fadeOut(400, 0, 0, 0);
+      this.cameras.main.once(
+        Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
+        () => {
+          this.scene.start('RankingScene', {
+            stats: stats
+          });
+        }
+      );
+    });
+    
   }
 
 }
@@ -2836,7 +2886,7 @@ const gameConfig = {
     }
   },
 
-  scene: [IntroScene, PrototypeScene, GameOverScene]
+  scene: [IntroScene, PrototypeScene, GameOverScene, window.RankingScene]
 };
 
 
