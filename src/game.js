@@ -1,40 +1,40 @@
 'use strict';
 
-  // CORREÇÃO DE COMPATIBILIDADE — GAMEPAD PHASER 3.90.0
-  (() => {
-    const GamepadPlugin = Phaser.Input.Gamepad.GamepadPlugin;
-    const prototype = GamepadPlugin.prototype;
+// CORREÇÃO DE COMPATIBILIDADE — GAMEPAD PHASER 3.90.0
+(() => {
+  const GamepadPlugin = Phaser.Input.Gamepad.GamepadPlugin;
+  const prototype = GamepadPlugin.prototype;
 
-    // Evita aplicar a correção mais de uma vez.
-    if (prototype.__correCurieGamepadFix) {
-      return;
+  // Evita aplicar a correção mais de uma vez.
+  if (prototype.__correCurieGamepadFix) {
+    return;
+  }
+
+  const originalStopListeners = prototype.stopListeners;
+
+  prototype.stopListeners = function () {
+    // Guarda a lista original de controles.
+    const originalGamepads = this.gamepads;
+
+    // Remove temporariamente as posições vazias.
+    if (Array.isArray(originalGamepads)) {
+      this.gamepads = originalGamepads.filter(Boolean);
     }
 
-    const originalStopListeners = prototype.stopListeners;
+    try {
+      // Executa o método original do Phaser.
+      return originalStopListeners.call(this);
 
-    prototype.stopListeners = function () {
-      // Guarda a lista original de controles.
-      const originalGamepads = this.gamepads;
+    } finally {
+      // Restaura a lista original, preservando os índices.
+      this.gamepads = originalGamepads;
+    }
+  };
 
-      // Remove temporariamente as posições vazias.
-      if (Array.isArray(originalGamepads)) {
-        this.gamepads = originalGamepads.filter(Boolean);
-      }
+  prototype.__correCurieGamepadFix = true;
 
-      try {
-        // Executa o método original do Phaser.
-        return originalStopListeners.call(this);
-
-      } finally {
-        // Restaura a lista original, preservando os índices.
-        this.gamepads = originalGamepads;
-      }
-    };
-
-    prototype.__correCurieGamepadFix = true;
-
-    console.log('Correção de compatibilidade do Gamepad aplicada.');
-  })();
+  console.log('Correção de compatibilidade do Gamepad aplicada.');
+})();
 
 // CONFIGURAÇÕES GERAIS //
 
@@ -1002,8 +1002,8 @@ class PrototypeScene extends Phaser.Scene {
       [3960, 415],
       [4500, 415],
       [4750, 330],
-      [5120, 330],
-      [5505, 330]
+      [5110, 330],
+      [5485, 330]
     ];
 
     // CONFIGURAÇÃO VISUAL E FÍSICA DAS PLATAFORMAS
@@ -1383,7 +1383,7 @@ class PrototypeScene extends Phaser.Scene {
       dropsPerSide: 3,
       initialVelocityY: -530,
       minDropDistance: 40,
-      cooldown: 1500,
+      cooldown: 1650,
       nextAttackTime: 0
     };
 
@@ -1655,10 +1655,14 @@ class PrototypeScene extends Phaser.Scene {
 
     // ATUALIZAÇÃO DA MÁQUINA FINAL
     this.machineSystem.update(delta);
-    // Impede os controles de Marie durante o puzzle
-    // e depois da conclusão da fase.
+    // Impede a movimentação durante o puzzle.
+    // Também pausa a física para congelar os inimigos.
     if (this.machineSystem.blocksPlayerControls) {
-      this.updateRunSound(false);
+
+      if (!this.physics.world.isPaused) {
+        this.physics.world.pause();
+      }
+
       return;
     }
 
@@ -2495,7 +2499,7 @@ class PrototypeScene extends Phaser.Scene {
     playSfx(this, 'sfx-parry');
 
     // Desativa a defesa depois de 100 milissegundos.
-    this.time.delayedCall(100, () => {
+    this.time.delayedCall(230, () => {
       this.isParrying = false;
     });
   }
