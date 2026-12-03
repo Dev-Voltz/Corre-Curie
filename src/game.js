@@ -800,6 +800,8 @@ class PrototypeScene extends Phaser.Scene {
       frameHeight: 32
     });
 
+    MachineSystem.preload(this);
+
   }
 
 
@@ -1509,7 +1511,7 @@ class PrototypeScene extends Phaser.Scene {
     // SISTEMA DA MÁQUINA FINAL
     this.machineSystem = new window.MachineSystem(this, {
       x: WORLD_WIDTH - 250,
-      y: 434,
+      y: 444,
       interactionRange: 110,
       interactionVerticalRange: 95
     });

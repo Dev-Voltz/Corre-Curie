@@ -7,6 +7,19 @@
   // Fonte centralizada para todos os textos da interface dos puzzles.
   const MACHINE_UI_FONT = '"Silkscreen", monospace';
 
+  // SPRITESHEET DA MÁQUINA
+  const MACHINE_SHEET_KEY = 'machine-sheet';
+  const MACHINE_SHEET_PATH = 'assets/maquina_spritesheet.png';
+  const MACHINE_FRAME_SIZE = 256;
+  const MACHINE_FRAME_COUNT = 12;
+  const MACHINE_ANIM_KEY = 'machine-malfunction';
+  const MACHINE_ANIM_FPS = 12;
+
+  const MACHINE_CONTENT_CENTER_X = 125.5;
+  const MACHINE_CONTENT_CENTER_Y = 126.5;
+  const MACHINE_CONTENT_HEIGHT = 241;
+  const MACHINE_DISPLAY_HEIGHT = 132;
+
   class MachineSystem {
     constructor(scene, options = {}) {
       this.scene = scene;
@@ -114,6 +127,31 @@
       this.createMachineObjects();
     }
 
+    // CARREGAMENTO DA SPRITESHEET
+    static preload(scene, path = MACHINE_SHEET_PATH) {
+      scene.load.spritesheet(MACHINE_SHEET_KEY, path, {
+        frameWidth: MACHINE_FRAME_SIZE,
+        frameHeight: MACHINE_FRAME_SIZE
+      });
+    }
+
+    // ANIMAÇÃO DE MAU FUNCIONAMENTO (em loop)
+    createMachineAnimation() {
+      if (this.scene.anims.exists(MACHINE_ANIM_KEY)) {
+        return;
+      }
+
+      this.scene.anims.create({
+        key: MACHINE_ANIM_KEY,
+        frames: this.scene.anims.generateFrameNumbers(MACHINE_SHEET_KEY, {
+          start: 0,
+          end: MACHINE_FRAME_COUNT - 1
+        }),
+        frameRate: MACHINE_ANIM_FPS,
+        repeat: -1
+      });
+    }
+
     // BLOQUEIO DOS CONTROLES DE MARIE
     get blocksPlayerControls() {
       return this.isPuzzleOpen || this.isCompleted;
@@ -198,11 +236,33 @@
 
     // CRIAÇÃO DOS OBJETOS DA MÁQUINA
     createMachineObjects() {
-      this.machine = this.scene.add.image(
-        this.config.x,
-        this.config.y,
-        'machine-placeholder'
-      );
+
+      if (this.scene.textures.exists(MACHINE_SHEET_KEY)) {
+        this.createMachineAnimation();
+
+        this.machine = this.scene.add.sprite(
+          this.config.x,
+          this.config.y,
+          MACHINE_SHEET_KEY,
+          0
+        );
+
+        // A origem fica no centro da máquina (não do frame) e a escala
+        // mantém a altura visual da textura provisória.
+        this.machine.setOrigin(
+          MACHINE_CONTENT_CENTER_X / MACHINE_FRAME_SIZE,
+          MACHINE_CONTENT_CENTER_Y / MACHINE_FRAME_SIZE
+        );
+        this.machine.setScale(MACHINE_DISPLAY_HEIGHT / MACHINE_CONTENT_HEIGHT);
+        this.machine.play(MACHINE_ANIM_KEY);
+      } else {
+        // Fallback: spritesheet não carregada, usa a textura provisória.
+        this.machine = this.scene.add.image(
+          this.config.x,
+          this.config.y,
+          'machine-placeholder'
+        );
+      }
 
       this.machine.setDepth(2);
 
@@ -212,12 +272,10 @@
         this.config.y - 82,
         'E  —  INTERAGIR',
         {
-          fontFamily: 'Arial, Helvetica, sans-serif',
-          fontSize: '17px',
-          color: '#ffffff',
-          backgroundColor: '#142b3b',
-          padding: { x: 10, y: 7 },
-          align: 'center'
+          fontFamily: '"Silkscreen", monospace',
+          fontSize: '16px',
+          color: '#f6edda',
+          fontStyle: 'bold',
         }
       );
 
@@ -954,6 +1012,11 @@
       this.updateProgressLights(5);
 
       this.scene.machinePuzzleCompleted = true;
+
+      if (this.machine.anims) {
+        this.machine.anims.stop();
+        this.machine.setFrame(0);
+      }
 
       this.ui.titleText.setText('FASE CONCLUÍDA!');
 
