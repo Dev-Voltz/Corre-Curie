@@ -194,7 +194,7 @@ const GLOW_FADE_MS = 300;
 const SLIME_SPAWN_Y_OFFSET = 8;
 
 // FRASCO //
-const BOTTLE_SCALE = 0.2;
+const BOTTLE_SCALE = 0.175;
 const BOTTLE_FEET_Y = 502;
 
 class IntroScene extends Phaser.Scene {
@@ -768,7 +768,7 @@ class PrototypeScene extends Phaser.Scene {
     this.load.image('research-fragment-1', 'assets/parte1.png');
     this.load.image('research-fragment-2', 'assets/parte2.png');
     this.load.image('research-fragment-3', 'assets/parte3.png');
-    this.load.image('research-document-complete','assets/documento_completo.png');
+    this.load.image('research-document-complete', 'assets/documento_completo.png');
 
     this.load.audio('machine-success', 'sfx/machine_success.wav');
     this.load.audio('machine-error', 'sfx/machine_error.wav');
@@ -990,8 +990,6 @@ class PrototypeScene extends Phaser.Scene {
       texture.refresh();
     }
 
-
-
     // CRIAÇÃO DA TEXTURA TEMPORÁRIA DO RESPINGO
     function createBottleDropTexture(scene) {
       const graphics = scene.make.graphics({
@@ -999,11 +997,11 @@ class PrototypeScene extends Phaser.Scene {
         y: 0,
         add: false
       });
-      // Corpo principal do respingo.
-      graphics.fillStyle(0x39b54a, 1);
+      // Corpo principal do respingo (roxo #AE7AF1).
+      graphics.fillStyle(0xae7af1, 1);
       graphics.fillEllipse(6, 8, 10, 14);
-      // Região mais clara.
-      graphics.fillStyle(0xb7ff77, 1);
+      // Região mais clara (tom claro do mesmo roxo).
+      graphics.fillStyle(0xddc8fb, 1);
       graphics.fillEllipse(5, 5, 5, 5);
       graphics.generateTexture('bottle-drop', 12, 16);
       graphics.destroy();
@@ -1838,75 +1836,75 @@ class PrototypeScene extends Phaser.Scene {
         ease: 'Sine.easeInOut'
       });
 
-    // PULSAÇÃO DISCRETA DO CONTORNO
-    this.tweens.add({
-      targets: glow,
-      alpha: 1,
-      duration: 1200,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut'
-    });
+      // PULSAÇÃO DISCRETA DO CONTORNO
+      this.tweens.add({
+        targets: glow,
+        alpha: 1,
+        duration: 1200,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
 
-    // Detecta quando Marie coleta um documento.
-    this.physics.add.overlap(
-      this.player,
-      this.researchFragments,
-      this.collectResearchFragment,
-      null,
-      this
-    );
-  }
+      // Detecta quando Marie coleta um documento.
+      this.physics.add.overlap(
+        this.player,
+        this.researchFragments,
+        this.collectResearchFragment,
+        null,
+        this
+      );
+    }
     // CONTADOR FIXO NA TELA
-        this.researchTitleHud = this.add.text(
-          43,
-          35,
-          'PESQUISA',
-          {
-            fontFamily: RESEARCH_HUD_FONT,
-            fontSize: '16px',
-            color: '#f6edda',
-            fontStyle: 'bold'
-          }
-        );
+    this.researchTitleHud = this.add.text(
+      43,
+      35,
+      'PESQUISA',
+      {
+        fontFamily: RESEARCH_HUD_FONT,
+        fontSize: '16px',
+        color: '#f6edda',
+        fontStyle: 'bold'
+      }
+    );
 
-        this.researchTitleHud
-          .setOrigin(0, 0)
-          .setScrollFactor(0)
-          .setDepth(300)
-          .setResolution(2);
+    this.researchTitleHud
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(300)
+      .setResolution(2);
 
-        // O contador fica imediatamente à direita da palavra PESQUISA.
-        // A posição usa a largura real do texto para evitar sobreposição.
-        this.researchCountHud = this.add.text(
-          this.researchTitleHud.x + this.researchTitleHud.width + 12,
-          35,
-          '0/3',
-          {
-            fontFamily: RESEARCH_HUD_FONT,
-            fontSize: '16px',
-            color: '#f6edda'
-          }
-        );
+    // O contador fica imediatamente à direita da palavra PESQUISA.
+    // A posição usa a largura real do texto para evitar sobreposição.
+    this.researchCountHud = this.add.text(
+      this.researchTitleHud.x + this.researchTitleHud.width + 12,
+      35,
+      '0/3',
+      {
+        fontFamily: RESEARCH_HUD_FONT,
+        fontSize: '16px',
+        color: '#f6edda'
+      }
+    );
 
-        this.researchCountHud
-          .setOrigin(0, 0)
-          .setScrollFactor(0)
-          .setDepth(300)
-          .setResolution(2);
+    this.researchCountHud
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(300)
+      .setResolution(2);
 
-        // Ornamento horizontal abaixo do título e do contador.
-        this.researchHudDivider = this.add.image(
-          15,
-          55,
-          'research-hud-divider'
-        );
+    // Ornamento horizontal abaixo do título e do contador.
+    this.researchHudDivider = this.add.image(
+      15,
+      55,
+      'research-hud-divider'
+    );
 
-        this.researchHudDivider
-          .setOrigin(0, 0)
-          .setDisplaySize(210, 48)
-          .setScrollFactor(0)
-          .setDepth(300);
+    this.researchHudDivider
+      .setOrigin(0, 0)
+      .setDisplaySize(210, 48)
+      .setScrollFactor(0)
+      .setDepth(300);
 
 
     // DOCUMENTO COMPLETO
@@ -1962,9 +1960,9 @@ class PrototypeScene extends Phaser.Scene {
     ) {
       this.researchComplete = true;
       this.researchTitleHud.setColor('#e2b95b');
-            this.researchCountHud
-              .setText('3/3')
-              .setColor('#e2b95b');
+      this.researchCountHud
+        .setText('3/3')
+        .setColor('#e2b95b');
       // Exibe o documento reconstruído.
       this.researchCompleteIcon.setVisible(true);
       this.tweens.add({
@@ -2048,75 +2046,75 @@ class PrototypeScene extends Phaser.Scene {
         ease: 'Sine.easeInOut'
       });
 
-    // PULSAÇÃO DISCRETA DO CONTORNO
-    this.tweens.add({
-      targets: glow,
-      alpha: 1,
-      duration: 1200,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut'
-    });
+      // PULSAÇÃO DISCRETA DO CONTORNO
+      this.tweens.add({
+        targets: glow,
+        alpha: 1,
+        duration: 1200,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
 
-    // Detecta quando Marie coleta um documento.
-    this.physics.add.overlap(
-      this.player,
-      this.researchFragments,
-      this.collectResearchFragment,
-      null,
-      this
-    );
-  }
+      // Detecta quando Marie coleta um documento.
+      this.physics.add.overlap(
+        this.player,
+        this.researchFragments,
+        this.collectResearchFragment,
+        null,
+        this
+      );
+    }
     // CONTADOR FIXO NA TELA
-        this.researchTitleHud = this.add.text(
-          43,
-          35,
-          'PESQUISA',
-          {
-            fontFamily: RESEARCH_HUD_FONT,
-            fontSize: '16px',
-            color: '#f6edda',
-            fontStyle: 'bold'
-          }
-        );
+    this.researchTitleHud = this.add.text(
+      43,
+      35,
+      'PESQUISA',
+      {
+        fontFamily: RESEARCH_HUD_FONT,
+        fontSize: '16px',
+        color: '#f6edda',
+        fontStyle: 'bold'
+      }
+    );
 
-        this.researchTitleHud
-          .setOrigin(0, 0)
-          .setScrollFactor(0)
-          .setDepth(300)
-          .setResolution(2);
+    this.researchTitleHud
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(300)
+      .setResolution(2);
 
-        // O contador fica imediatamente à direita da palavra PESQUISA.
-        // A posição usa a largura real do texto para evitar sobreposição.
-        this.researchCountHud = this.add.text(
-          this.researchTitleHud.x + this.researchTitleHud.width + 12,
-          35,
-          '0/3',
-          {
-            fontFamily: RESEARCH_HUD_FONT,
-            fontSize: '16px',
-            color: '#f6edda'
-          }
-        );
+    // O contador fica imediatamente à direita da palavra PESQUISA.
+    // A posição usa a largura real do texto para evitar sobreposição.
+    this.researchCountHud = this.add.text(
+      this.researchTitleHud.x + this.researchTitleHud.width + 12,
+      35,
+      '0/3',
+      {
+        fontFamily: RESEARCH_HUD_FONT,
+        fontSize: '16px',
+        color: '#f6edda'
+      }
+    );
 
-        this.researchCountHud
-          .setOrigin(0, 0)
-          .setScrollFactor(0)
-          .setDepth(300)
-          .setResolution(2);
+    this.researchCountHud
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(300)
+      .setResolution(2);
 
-        // Ornamento horizontal abaixo do título e do contador.
-        this.researchHudDivider = this.add.image(
-          15,
-          55,
-          'research-hud-divider'
-        );
+    // Ornamento horizontal abaixo do título e do contador.
+    this.researchHudDivider = this.add.image(
+      15,
+      55,
+      'research-hud-divider'
+    );
 
-        this.researchHudDivider
-          .setOrigin(0, 0)
-          .setDisplaySize(210, 48)
-          .setScrollFactor(0)
-          .setDepth(300);
+    this.researchHudDivider
+      .setOrigin(0, 0)
+      .setDisplaySize(210, 48)
+      .setScrollFactor(0)
+      .setDepth(300);
 
 
     // DOCUMENTO COMPLETO
@@ -2172,9 +2170,9 @@ class PrototypeScene extends Phaser.Scene {
     ) {
       this.researchComplete = true;
       this.researchTitleHud.setColor('#e2b95b');
-            this.researchCountHud
-              .setText('3/3')
-              .setColor('#e2b95b');
+      this.researchCountHud
+        .setText('3/3')
+        .setColor('#e2b95b');
       // Exibe o documento reconstruído.
       this.researchCompleteIcon.setVisible(true);
       this.tweens.add({
@@ -2639,7 +2637,7 @@ class PrototypeScene extends Phaser.Scene {
 
   }
 
-  }
+}
 
 
 // CENA DE DERROTA //
