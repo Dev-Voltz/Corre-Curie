@@ -1383,7 +1383,7 @@ class PrototypeScene extends Phaser.Scene {
       dropsPerSide: 3,
       initialVelocityY: -530,
       minDropDistance: 40,
-      cooldown: 1000,
+      cooldown: 1500,
       nextAttackTime: 0
     };
 
