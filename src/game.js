@@ -820,8 +820,6 @@ class PrototypeScene extends Phaser.Scene {
     createBottleDropTexture(this);
 
     // CRIAÇÃO DO CHÃO E DAS PLATAFORMAS //
-
-    // CRIAÇÃO DO CHÃO E DAS PLATAFORMAS //
     this.platforms = this.physics.add.staticGroup();
 
     // CONFIGURAÇÕES DO CHÃO
@@ -1387,59 +1385,35 @@ class PrototypeScene extends Phaser.Scene {
     });
 
     // SISTEMA DE CONTROLE GAMEPAD
-    // Referência ao controle conectado.
-    this.gamepad = null;
-
-    // Detecta quando um controle é conectado.
-    this.input.gamepad.on('connected', (pad) => {
-      this.gamepad = pad;
-
-      console.log('Controle conectado:', pad.id);
-    });
-
-    // Detecta quando um controle é desconectado.
-    this.input.gamepad.on('disconnected', (pad) => {
-      console.log('Controle desconectado:', pad.id);
-
-      // Atualiza a referência caso outro controle continue conectado.
-      if (this.gamepad && this.gamepad.index === pad.index) {
-        this.gamepad = this.input.gamepad.pad1 ?? null;
-      }
-    });
-
-    // Verifica se já existe um controle disponível.
+    // Referência ao primeiro controle conectado.
     this.gamepad = this.input.gamepad.pad1 ?? null;
 
-    if (this.gamepad) {
-      console.log('Controle já disponível:', this.gamepad.id);
-    }
+    // Estado de conexão.
+    this.gamepadWasConnected = !!this.gamepad;
 
-    // SISTEMA DE CONTROLE GAMEPAD
-    // Referência ao controle conectado.
-    this.gamepad = null;
+    // Estados dos botões.
+    // Servem para detectar somente o momento em que são pressionados.
+    this.gamepadAWasDown = !!this.gamepad?.A;
+    this.gamepadXWasDown = !!this.gamepad?.X;
+    this.gamepadYWasDown = !!this.gamepad?.Y;
 
-    // Detecta quando um controle é conectado.
-    this.input.gamepad.on('connected', (pad) => {
-      this.gamepad = pad;
+    // Estados compartilhados com o sistema da máquina.
+    this.gamepadAJustPressed = false;
+    this.gamepadYJustPressed = false;
 
-      console.log('Controle conectado:', pad.id);
-    });
+    // Diagnóstico inicial.
+    console.log(
+      'Gamepad Plugin habilitado:',
+      !!this.input.gamepad
+    );
 
-    // Detecta quando um controle é desconectado.
-    this.input.gamepad.on('disconnected', (pad) => {
-      console.log('Controle desconectado:', pad.id);
-
-      // Atualiza a referência caso outro controle continue conectado.
-      if (this.gamepad && this.gamepad.index === pad.index) {
-        this.gamepad = this.input.gamepad.pad1 ?? null;
-      }
-    });
-
-    // Verifica se já existe um controle disponível.
-    this.gamepad = this.input.gamepad.pad1 ?? null;
+    console.log(
+      'Controles reconhecidos pelo Phaser:',
+      this.input.gamepad.total
+    );
 
     if (this.gamepad) {
-      console.log('Controle já disponível:', this.gamepad.id);
+      console.log('Controle reconhecido:', this.gamepad.id);
     }
 
     // CONTROLES AO SAIR DA TELA CHEIA //
@@ -1518,7 +1492,7 @@ class PrototypeScene extends Phaser.Scene {
 
   // ATUALIZAÇÃO DA CENA //
   update(time, delta) {
-
+    
     //Fase congelada durante a derrota
     if (this.isDefeated) {
       return;
@@ -1526,6 +1500,48 @@ class PrototypeScene extends Phaser.Scene {
 
     // Atualiza o paralaxe do plano de fundo.
     this.updateParallax();
+
+    // LEITURA DO CONTROLE GAMEPAD
+    // Consulta o primeiro controle disponível.
+    const pad = this.input.gamepad?.pad1 ?? null;
+
+    // Detecta conexão e desconexão mesmo sem depender do evento.
+    if (pad && !this.gamepadWasConnected) {
+      console.log('Controle reconhecido pelo Phaser:', pad.id);
+    } else if (!pad && this.gamepadWasConnected) {
+      console.log('Controle desconectado.');
+    }
+    this.gamepadWasConnected = !!pad;
+    this.gamepad = pad;
+
+    // BOTÕES DE AÇÃO
+    const gamepadAIsDown = !!pad?.A;
+    const gamepadXIsDown = !!pad?.X;
+    const gamepadYIsDown = !!pad?.Y;
+
+    // Detecta somente o primeiro frame do pressionamento.
+    const gamepadJumpJustPressed =
+      gamepadAIsDown && !this.gamepadAWasDown;
+    const gamepadParryJustPressed =
+      gamepadXIsDown && !this.gamepadXWasDown;
+    const gamepadInteractJustPressed =
+      gamepadYIsDown && !this.gamepadYWasDown;
+
+    // Guarda o estado atual para a próxima atualização.
+    this.gamepadAWasDown = gamepadAIsDown;
+    this.gamepadXWasDown = gamepadXIsDown;
+    this.gamepadYWasDown = gamepadYIsDown;
+
+    // Disponibiliza os pressionamentos para a máquina.
+    this.gamepadAJustPressed = gamepadJumpJustPressed;
+    this.gamepadYJustPressed = gamepadInteractJustPressed;
+
+    // MOVIMENTAÇÃO
+    // Analógico esquerdo.
+    const stickX = pad?.leftStick?.x ?? 0;
+    // Direcional digital.
+    const gamepadLeft = !!pad?.left || stickX < -0.2;
+    const gamepadRight = !!pad?.right || stickX > 0.2;
 
     // ATUALIZAÇÃO DA MÁQUINA FINAL
     this.machineSystem.update(delta);
@@ -1535,11 +1551,18 @@ class PrototypeScene extends Phaser.Scene {
       return;
     }
 
-    // MOVIMENTAÇÃO HORIZONTAL //
-    if (this.keys.left.isDown) {
+    // MOVIMENTAÇÃO HORIZONTAL - TECLADO E GAMEPAD //
+    // Combina os controles do teclado com os do Xbox.
+    const moveLeft =
+      this.keys.left.isDown || gamepadLeft;
+    const moveRight =
+      this.keys.right.isDown || gamepadRight;
+
+    // Movimenta somente quando existe uma direção definida.
+    if (moveLeft && !moveRight) {
       this.player.body.setAccelerationX(-PLAYER_ACCELERATION);
       this.player.setFlipX(true);
-    } else if (this.keys.right.isDown) {
+    } else if (moveRight && !moveLeft) {
       this.player.body.setAccelerationX(PLAYER_ACCELERATION);
       this.player.setFlipX(false);
     } else {
@@ -1551,8 +1574,12 @@ class PrototypeScene extends Phaser.Scene {
       this.player.body.blocked.down ||
       this.player.body.touching.down;
 
-    // PULO DO JOGADOR //
-    if (Phaser.Input.Keyboard.JustDown(this.keys.jump) && isOnGround) {
+    // PULO DO JOGADOR - TECLADO E GAMEPAD //
+    const jumpJustPressed =
+      Phaser.Input.Keyboard.JustDown(this.keys.jump) ||
+      gamepadJumpJustPressed;
+
+    if (jumpJustPressed && isOnGround) {
       this.isLanding = false;
       this.player.setVelocityY(-JUMP_SPEED);
     }
@@ -1686,8 +1713,8 @@ class PrototypeScene extends Phaser.Scene {
         this.time.now + this.bottleAttack.cooldown;
     }
 
-    // ATIVAÇÃO DA TECLA DE PARRY //
-    if (Phaser.Input.Keyboard.JustDown(this.keys.parry)) {
+    // ATIVAÇÃO DO PARRY - TECLADO E GAMEPAD //
+    if (Phaser.Input.Keyboard.JustDown(this.keys.parry) || gamepadParryJustPressed) {
       this.activateParry();
     }
 
@@ -1845,6 +1872,7 @@ class PrototypeScene extends Phaser.Scene {
         repeat: -1,
         ease: 'Sine.easeInOut'
       });
+    }
 
       // Detecta quando Marie coleta um documento.
       this.physics.add.overlap(
@@ -1854,217 +1882,7 @@ class PrototypeScene extends Phaser.Scene {
         null,
         this
       );
-    }
-    // CONTADOR FIXO NA TELA
-    this.researchTitleHud = this.add.text(
-      43,
-      35,
-      'PESQUISA',
-      {
-        fontFamily: RESEARCH_HUD_FONT,
-        fontSize: '16px',
-        color: '#f6edda',
-        fontStyle: 'bold'
-      }
-    );
 
-    this.researchTitleHud
-      .setOrigin(0, 0)
-      .setScrollFactor(0)
-      .setDepth(300)
-      .setResolution(2);
-
-    // O contador fica imediatamente à direita da palavra PESQUISA.
-    // A posição usa a largura real do texto para evitar sobreposição.
-    this.researchCountHud = this.add.text(
-      this.researchTitleHud.x + this.researchTitleHud.width + 12,
-      35,
-      '0/3',
-      {
-        fontFamily: RESEARCH_HUD_FONT,
-        fontSize: '16px',
-        color: '#f6edda'
-      }
-    );
-
-    this.researchCountHud
-      .setOrigin(0, 0)
-      .setScrollFactor(0)
-      .setDepth(300)
-      .setResolution(2);
-
-    // Ornamento horizontal abaixo do título e do contador.
-    this.researchHudDivider = this.add.image(
-      15,
-      55,
-      'research-hud-divider'
-    );
-
-    this.researchHudDivider
-      .setOrigin(0, 0)
-      .setDisplaySize(210, 48)
-      .setScrollFactor(0)
-      .setDepth(300);
-
-
-    // DOCUMENTO COMPLETO
-    // Permanece oculto até a coleta dos três fragmentos.
-    this.researchCompleteIcon = this.add.image(
-      VIEW_WIDTH - 25,
-      72,
-      'research-document-complete'
-    );
-
-    this.researchCompleteIcon
-      .setOrigin(1, 0)
-      .setDisplaySize(34, 44)
-      .setScrollFactor(0)
-      .setDepth(300)
-      .setAlpha(0)
-      .setVisible(false);
-  }
-
-  // COLETA DE UM FRAGMENTO
-  collectResearchFragment(player, fragment) {
-    if (!fragment.active) {
-      return;
-    }
-    const fragmentIndex = fragment.getData('fragmentIndex');
-
-    // Interrompe as animações do documento.
-    this.tweens.killTweensOf(fragment);
-    // Recupera o brilho associado ao documento.
-    const glow = fragment.getData('glow');
-
-    // Interrompe e remove o brilho.
-    if (glow) {
-      this.tweens.killTweensOf(glow);
-      glow.destroy();
-    }
-
-    // Desativa o documento e sua área de contato.
-    fragment.disableBody(true, true);
-
-    this.researchFragmentsCollected++;
-    // Atualiza o contador.
-    this.researchCountHud.setText(
-      `${this.researchFragmentsCollected}/3`
-    );
-    console.log(
-      `Fragmento ${fragmentIndex} coletado: ${this.researchFragmentsCollected}/3`
-    );
-    // Verifica se os três documentos foram encontrados.
-    if (
-      !this.researchComplete &&
-      this.researchFragmentsCollected === RESEARCH_FRAGMENT_POSITIONS.length
-    ) {
-      this.researchComplete = true;
-      this.researchTitleHud.setColor('#e2b95b');
-      this.researchCountHud
-        .setText('3/3')
-        .setColor('#e2b95b');
-      // Exibe o documento reconstruído.
-      this.researchCompleteIcon.setVisible(true);
-      this.tweens.add({
-        targets: this.researchCompleteIcon,
-        alpha: 1,
-        duration: 350,
-        ease: 'Linear'
-      });
-      console.log('Todos os fragmentos da pesquisa foram recuperados!');
-    }
-  }
-
-  // SISTEMA DE DOCUMENTOS COLETÁVEIS
-  createResearchCollectibles() {
-    this.researchFragmentsCollected = 0;
-    this.researchComplete = false;
-    // Grupo que armazenará os documentos.
-    this.researchFragments = this.physics.add.staticGroup();
-    // Criação dos três fragmentos.
-    for (const fragmentConfig of RESEARCH_FRAGMENT_POSITIONS) {
-      const fragment = this.researchFragments.create(
-        fragmentConfig.x,
-        fragmentConfig.y,
-        fragmentConfig.key
-      );
-
-      // Define o tamanho visual.
-      fragment.setDisplaySize(
-        RESEARCH_FRAGMENT_DISPLAY_SIZE,
-        RESEARCH_FRAGMENT_DISPLAY_SIZE
-      );
-      fragment.setDepth(3);
-
-      // CONTORNO BRANCO DO DOCUMENTO
-      const glow = this.add.image(
-        fragment.x,
-        fragment.y,
-        fragmentConfig.key
-      );
-      // Apenas 2 pixels maiores que o documento.
-      // Isso cria uma borda fina.
-      glow.setDisplaySize(
-        RESEARCH_FRAGMENT_DISPLAY_SIZE + 3.5,
-        RESEARCH_FRAGMENT_DISPLAY_SIZE + 3.5
-      );
-
-      // Silhueta branca.
-      glow.setTintFill(0xffffff);
-      // Branco intenso.
-      glow.setAlpha(0.85);
-      // Mantém o contorno atrás do documento.
-      glow.setDepth(2);
-      // Guarda a referência para remover na coleta.
-      fragment.setData('glow', glow);
-      // Guarda a identificação do fragmento.
-      fragment.setData('fragmentIndex', fragmentConfig.index);
-      // Atualiza a área de colisão depois de redimensionar a imagem.
-      fragment.refreshBody();
-
-
-      // ROTAÇÃO HORIZONTAL DO DOCUMENTO
-      // Guarda a escala original.
-      const fragmentScaleX = fragment.scaleX;
-      const glowScaleX = glow.scaleX;
-      // Faz o documento virar de lado.
-      this.tweens.add({
-        targets: fragment,
-        scaleX: -fragmentScaleX,
-        duration: 1000,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut'
-      });
-      // O contorno acompanha o movimento.
-      this.tweens.add({
-        targets: glow,
-        scaleX: -glowScaleX,
-        duration: 1000,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut'
-      });
-
-      // PULSAÇÃO DISCRETA DO CONTORNO
-      this.tweens.add({
-        targets: glow,
-        alpha: 1,
-        duration: 1200,
-        yoyo: true,
-        repeat: -1,
-        ease: 'Sine.easeInOut'
-      });
-
-      // Detecta quando Marie coleta um documento.
-      this.physics.add.overlap(
-        this.player,
-        this.researchFragments,
-        this.collectResearchFragment,
-        null,
-        this
-      );
-    }
     // CONTADOR FIXO NA TELA
     this.researchTitleHud = this.add.text(
       43,
@@ -2326,14 +2144,6 @@ class PrototypeScene extends Phaser.Scene {
       'slime-projectile',
       0
     );
-
-    // Arte de 32 × 32 desenhada em escala 2
-    projectile.setScale(2);
-    projectile.body.updateFromGameObject();
-
-    // Área de colisão: 12 × 12 px de pixel art e 24x24 no game
-    projectile.body.setSize(12, 12);
-    projectile.body.setOffset(10, 10);
 
     // Arte de 32 × 32 desenhada em escala 2
     projectile.setScale(2);

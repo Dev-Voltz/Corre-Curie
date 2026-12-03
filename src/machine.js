@@ -257,10 +257,7 @@
 
       this.interactionPrompt.setVisible(canInteract);
 
-      if (
-        canInteract &&
-        Phaser.Input.Keyboard.JustDown(this.interactKey)
-      ) {
+      if (canInteract && (Phaser.Input.Keyboard.JustDown(this.interactKey) || this.scene.gamepadYJustPressed)) {
         this.openPuzzle();
       }
     }
@@ -669,7 +666,7 @@
 
       this.ui.marker.setX(this.markerX);
 
-      if (Phaser.Input.Keyboard.JustDown(this.confirmKey)) {
+      if (Phaser.Input.Keyboard.JustDown(this.confirmKey) || this.scene.gamepadAJustPressed) {
         this.evaluatePressureAttempt();
       }
     }
@@ -854,7 +851,7 @@
       );
 
       // Verifica primeiro o pressionamento da tecla.
-      if (Phaser.Input.Keyboard.JustDown(this.confirmKey)) {
+      if (Phaser.Input.Keyboard.JustDown(this.confirmKey) || this.scene.gamepadAJustPressed) {
         this.evaluateCircleAttempt(currentRadius);
         return;
       }
