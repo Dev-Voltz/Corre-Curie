@@ -43,6 +43,7 @@ const PLAYER_DRAG = 1000;
 const JUMP_SPEED = 520;
 
 const DAMAGE_INVULNERABILITY_MS = 1000;
+const PARRY_COOLDOWN_MS = 500;
 
 // CONFIGURAÇÃO DA TELA DE DERROTA //
 
@@ -1481,6 +1482,7 @@ class PrototypeScene extends Phaser.Scene {
 
     // SISTEMA DE PARRY
     this.isParrying = false;
+    this.nextParryTime = 0;
 
     // SISTEMA DA MÁQUINA FINAL
     this.machineSystem = new window.MachineSystem(this, {
@@ -2306,10 +2308,12 @@ class PrototypeScene extends Phaser.Scene {
 
   // SISTEMA DE PARRY - PT2 //
   activateParry() {
-    // Impede reativar o parry enquanto ele estiver ativo.
-    if (this.isParrying) {
+    // Impede reativar o parry enquanto ele estiver ativo ou em Cooldown.
+    if (this.isParrying || this.time.now < this.nextParryTime) {
       return;
     }
+    // Define quando o próximo parry poderá ser ativado.
+    this.nextParryTime = this.time.now + PARRY_COOLDOWN_MS;
 
     // Ativa a janela de defesa.
     this.isParrying = true;
