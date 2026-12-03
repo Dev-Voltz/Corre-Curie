@@ -198,6 +198,27 @@ const SLIME_SPAWN_Y_OFFSET = 8;
 const BOTTLE_SCALE = 0.175;
 const BOTTLE_FEET_Y = 502;
 
+// EFEITOS SONOROS //
+const SFX_VOLUMES = {
+  'sfx-ui-click': 0.8,
+  'sfx-credits-exit': 1,
+  'sfx-run': 1,
+  'sfx-parry': 0.35,
+  'sfx-slime-shot': 0.25,
+  'sfx-bottle-shot': 0.7,
+  'bgm-game': 0.3,
+  'sfx-collect': 0.7,
+  'sfx-collect-complete': 0.5,
+  'sfx-game-over': 0.6
+};
+
+function playSfx(scene, key) {
+  if (!scene.sound || !scene.cache.audio.exists(key)) {
+    return;
+  }
+  scene.sound.play(key, { volume: SFX_VOLUMES[key] ?? 0.5 });
+}
+
 class IntroScene extends Phaser.Scene {
 
   constructor() {
@@ -226,6 +247,9 @@ class IntroScene extends Phaser.Scene {
       frameWidth: 200,
       frameHeight: 100
     });
+
+    this.load.audio('sfx-ui-click', 'sfx/click_botao.wav');
+    this.load.audio('sfx-credits-exit', 'sfx/saida_tela_creditos.mp3');
   }
 
   create() {
@@ -556,7 +580,10 @@ class IntroScene extends Phaser.Scene {
 
     // Clique (opcional)
     if (onClick) {
-      button.on('pointerdown', () => onClick(button));
+      button.on('pointerdown', () => {
+        playSfx(this, 'sfx-ui-click');
+        onClick(button);
+      });
     }
 
     return button;
@@ -671,6 +698,7 @@ class IntroScene extends Phaser.Scene {
       }
       this.creditsClosing = true;
       this.input.keyboard.off('keydown-ESC', close);
+      playSfx(this, 'sfx-credits-exit');
 
       // O texto some e, logo depois, o retângulo diminui a escala para 0
       this.tweens.add({
@@ -802,6 +830,14 @@ class PrototypeScene extends Phaser.Scene {
     });
 
     MachineSystem.preload(this);
+
+    this.load.audio('sfx-run', 'sfx/corrida.mp3');
+    this.load.audio('sfx-parry', 'sfx/parry_som2.mp3');
+    this.load.audio('sfx-slime-shot', 'sfx/slime_atirando.wav');
+    this.load.audio('sfx-bottle-shot', 'sfx/frasco_atirando.wav');
+    this.load.audio('bgm-game', 'sfx/fundo3.ogg');
+    this.load.audio('sfx-collect', 'sfx/coletavel_som.mp3');
+    this.load.audio('sfx-collect-complete', 'sfx/coletavel_completo_som.mp3');
 
   }
 
@@ -1480,6 +1516,33 @@ class PrototypeScene extends Phaser.Scene {
 
     this.updateLifeHud();
 
+    this.runSound = this.cache.audio.exists('sfx-run')
+      ? this.sound.add('sfx-run', { loop: true, volume: SFX_VOLUMES['sfx-run'] })
+      : null;
+
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      if (this.runSound) {
+        this.runSound.stop();
+        this.runSound.destroy();
+        this.runSound = null;
+      }
+
+      if (this.bgMusic) {
+        this.bgMusic.stop();
+        this.bgMusic.destroy();
+        this.bgMusic = null;
+      }
+    });
+
+    // Música de fundo: criada e tocada uma vez, quando a partida começa
+    this.bgMusic = this.cache.audio.exists('bgm-game')
+      ? this.sound.add('bgm-game', { loop: true, volume: SFX_VOLUMES['bgm-game'] })
+      : null;
+
+    if (this.bgMusic) {
+      this.bgMusic.play();
+    }
+
     // SISTEMA DE PARRY
     this.isParrying = false;
     this.nextParryTime = 0;
@@ -1496,7 +1559,7 @@ class PrototypeScene extends Phaser.Scene {
 
   // ATUALIZAÇÃO DA CENA //
   update(time, delta) {
-    
+
     //Fase congelada durante a derrota
     if (this.isDefeated) {
       return;
@@ -1552,6 +1615,7 @@ class PrototypeScene extends Phaser.Scene {
     // Impede os controles de Marie durante o puzzle
     // e depois da conclusão da fase.
     if (this.machineSystem.blocksPlayerControls) {
+      this.updateRunSound(false);
       return;
     }
 
@@ -1613,6 +1677,7 @@ class PrototypeScene extends Phaser.Scene {
     const isMoving = Math.abs(this.player.body.velocity.x) > 10;
     const isGoingUp = this.player.body.velocity.y < 0;
     const isAirborne = !isOnGround || isGoingUp;
+    this.updateRunSound(isMoving && !isAirborne && !this.isLanding);
 
     // O parry só "está ativo" enquanto a animação dele estiver tocando
     const isParryAnimating =
@@ -1878,14 +1943,14 @@ class PrototypeScene extends Phaser.Scene {
       });
     }
 
-      // Detecta quando Marie coleta um documento.
-      this.physics.add.overlap(
-        this.player,
-        this.researchFragments,
-        this.collectResearchFragment,
-        null,
-        this
-      );
+    // Detecta quando Marie coleta um documento.
+    this.physics.add.overlap(
+      this.player,
+      this.researchFragments,
+      this.collectResearchFragment,
+      null,
+      this
+    );
 
     // CONTADOR FIXO NA TELA
     this.researchTitleHud = this.add.text(
@@ -2003,7 +2068,12 @@ class PrototypeScene extends Phaser.Scene {
         duration: 350,
         ease: 'Linear'
       });
+
+      playSfx(this, 'sfx-collect-complete');
       console.log('Todos os fragmentos da pesquisa foram recuperados!');
+    } else {
+      // Coleta comum
+      playSfx(this, 'sfx-collect');
     }
   }
 
@@ -2065,11 +2135,26 @@ class PrototypeScene extends Phaser.Scene {
   }
 
   // DERROTA: CONGELA A FASE E ESCURECE A TELA //
+  updateRunSound(shouldPlay) {
+    if (!this.runSound) {
+      return;
+    }
+    if (shouldPlay && !this.runSound.isPlaying) {
+      this.runSound.play();
+    } else if (!shouldPlay && this.runSound.isPlaying) {
+      this.runSound.stop();
+    }
+  }
+
   startDefeat() {
     if (this.isDefeated) {
       return;
     }
     this.isDefeated = true;
+    this.updateRunSound(false);
+    if (this.bgMusic) {
+      this.bgMusic.stop();
+    }
 
     // Para a física (personagem, inimigos, projéteis e respingos)
     this.physics.pause();
@@ -2137,6 +2222,7 @@ class PrototypeScene extends Phaser.Scene {
     if (!this.isSlimeAlive(slime)) {
       return;
     }
+    playSfx(this, 'sfx-slime-shot');
 
     // Descobre em qual direção Marie está.
     const direction = this.player.x < slime.x ? -1 : 1;
@@ -2244,6 +2330,7 @@ class PrototypeScene extends Phaser.Scene {
       // Inverte a direção horizontal do projétil.
       projectile.setVelocityX(-projectile.body.velocity.x);
       projectile.setFlipX(projectile.body.velocity.x < 0);
+      playSfx(this, 'sfx-parry');
       console.log('Projétil refletido!');
       return;
     }
@@ -2387,6 +2474,7 @@ class PrototypeScene extends Phaser.Scene {
     if (!this.bottle.active) {
       return;
     }
+    playSfx(this, 'sfx-bottle-shot');
 
     // Posição inicial dos respingos.
     const startY = this.bottle.y - 28;
@@ -2491,6 +2579,10 @@ class GameOverScene extends Phaser.Scene {
       frameWidth: 401,
       frameHeight: 100
     });
+
+    this.load.audio('sfx-ui-click', 'sfx/click_botao.wav');
+    this.load.audio('sfx-game-over', 'sfx/game_over.wav');
+
   }
 
   create() {
@@ -2630,6 +2722,7 @@ class GameOverScene extends Phaser.Scene {
 
   // TEXTO "VOCÊ PERDEU" COM TRANSIÇÃO DE OPACIDADE //
   showDeathImage() {
+    playSfx(this, 'sfx-game-over');
     const image = this.add
       .image(VIEW_WIDTH / 2, GAMEOVER_IMAGE_Y, 'go-death-text')
       .setOrigin(481 / 959, 280 / 540)
@@ -2792,7 +2885,12 @@ class GameOverScene extends Phaser.Scene {
       }
     });
 
-    button.on('pointerdown', () => onClick(button));
+    button.on('pointerdown', () => {
+      if (!this.isLeaving) {
+        playSfx(this, 'sfx-ui-click');
+      }
+      onClick(button);
+    });
 
     return button;
   }
