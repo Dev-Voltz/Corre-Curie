@@ -21,6 +21,7 @@
       this.isPuzzleOpen = false;
       this.isCompleted = false;
       this.isFeedback = false;
+      this.puzzleMisses = 0;
       this.puzzlePhase = 'pressure';
       this.stageIndex = 0;
       this.circleStageIndex = 0;
@@ -554,6 +555,8 @@
         return;
       }
 
+      this.puzzleMisses++;
+
       // Erro: permanece na mesma etapa e permite nova tentativa.
       this.ui.statusText
         .setColor('#ffb4a8')
@@ -764,6 +767,8 @@
 
       this.isFeedback = true;
 
+      this.puzzleMisses++;
+
       this.ui.circleRing.setVisible(false);
 
       this.ui.circleTarget
@@ -820,6 +825,10 @@
       console.log(
         'Fase concluída: pressão regulada e máquina estabilizada.'
       );
+
+      this.scene.time.delayedCall(2000, () => {
+        this.scene.finishLevel();
+      });
     }
   }
 

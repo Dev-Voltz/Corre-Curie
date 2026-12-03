@@ -163,6 +163,8 @@ const MENU_RETURN_FADE_MS = 500;
 // Fonte da mensagem "Pressione qualquer tecla"
 const PRESS_KEY_FONT = '"Pixelify Sans", Arial, sans-serif';
 
+const RESEARCH_HUD_FONT = '"Silkscreen", monospace';
+
 // CONFIGURAÇÃO DOS CRÉDITOS //
 
 const CREDITS_FONT = PRESS_KEY_FONT;
@@ -184,6 +186,16 @@ const GLOW_WIDTH = 140;
 const GLOW_HEIGHT = 70;
 const GLOW_MAX_ALPHA = 0.20;
 const GLOW_FADE_MS = 300;
+
+// SLIMES //
+// As posições y de SLIME_CONFIGURATIONS foram pensadas para o corpo antigo (64 × 48).
+// A arte nova tem os pés 8 px mais abaixo do centro do sprite, então o y de criação
+// é reduzido neste valor para os pés continuarem na mesma altura.
+const SLIME_SPAWN_Y_OFFSET = 8;
+
+// FRASCO //
+const BOTTLE_SCALE = 0.2;
+const BOTTLE_FEET_Y = 502;
 
 class IntroScene extends Phaser.Scene {
 
@@ -574,6 +586,9 @@ class IntroScene extends Phaser.Scene {
               .getElementById('game-container')
               .classList.remove('intro-active');
 
+            // Nova partida: zera as derrotas acumuladas
+            this.registry.set('tentativas', 0);
+
             this.scene.start('PrototypeScene');
           }
         );
@@ -756,7 +771,37 @@ class PrototypeScene extends Phaser.Scene {
     this.load.image('research-fragment-1', 'assets/parte1.png');
     this.load.image('research-fragment-2', 'assets/parte2.png');
     this.load.image('research-fragment-3', 'assets/parte3.png');
-    this.load.image('research-document-complete','assets/documento_completo.png');
+    this.load.image('research-document-complete', 'assets/documento_completo.png');
+
+    this.load.audio('machine-success', 'sfx/machine_success.wav');
+    this.load.audio('machine-error', 'sfx/machine_error.wav');
+
+    this.load.image('research-hud-divider', 'assets/barra_pesquisa.png');
+
+    this.load.spritesheet('slime-run', 'assets/spritesheet_slime_run.png', {
+      frameWidth: 64,
+      frameHeight: 64
+    });
+
+    this.load.spritesheet('slime-death', 'assets/spritesheet_death_slime.png', {
+      frameWidth: 64,
+      frameHeight: 64
+    });
+
+    this.load.spritesheet('slime-projectile', 'assets/spritesheet_projetil_slime.png', {
+      frameWidth: 32,
+      frameHeight: 32
+    });
+
+    this.load.spritesheet('bottle', 'assets/spritesheet_frasco.png', {
+      frameWidth: 423,
+      frameHeight: 504
+    });
+
+    this.load.spritesheet('marie-parry', 'assets/Parry_Frames_3-4-6_96x32.png', {
+      frameWidth: 32,
+      frameHeight: 32
+    });
 
   }
 
@@ -769,15 +814,17 @@ class PrototypeScene extends Phaser.Scene {
     // ESTADO DE DERROTA
     this.isDefeated = false;
 
+    // CONTADORES PARA A AVALIAÇÃO
+    this.levelStartTime = this.time.now;
+    this.slimesDefeated = 0;
+    this.levelFinished = false;
+
     // PREPARAÇÃO DAS TEXTURAS //
 
     // Texturas temporárias feitas pelo próprio Phaser.
     createRectangleTexture(this, 'platform-placeholder', 180, 24, 0x438a5e);
     createRectangleTexture(this, 'ground-placeholder', 600, 40, 0x315c42);
-    createSlimePlaceholderTexture(this);
     createSlimePuddleTexture(this);
-    createSlimeProjectileTexture(this);
-    createBottlePlaceholderTexture(this);
     createBottleDropTexture(this);
 
     // CRIAÇÃO DO CHÃO E DAS PLATAFORMAS //
@@ -817,6 +864,43 @@ class PrototypeScene extends Phaser.Scene {
 
       // Mantém a textura atrás da personagem.
       groundTile.setDepth(-1);
+    }
+
+    // CRIAÇÃO DA TEXTURA TEMPORÁRIA DO SLIME
+    function createSlimePlaceholderTexture(scene) {
+
+      const graphics = scene.make.graphics({
+        x: 0,
+        y: 0,
+        add: false
+      });
+
+      // Corpo principal da gosma.
+      graphics.fillStyle(0x16803b, 1);
+      graphics.fillEllipse(32, 34, 60, 28);
+
+      // Parte mais clara do corpo.
+      graphics.fillStyle(0x38d96b, 1);
+      graphics.fillEllipse(32, 30, 54, 24);
+
+      // Brilho na superfície.
+      graphics.fillStyle(0xb7ff77, 1);
+      graphics.fillEllipse(24, 25, 16, 6);
+
+      // Olhos.
+      graphics.fillStyle(0xffffff, 1);
+      graphics.fillCircle(23, 31, 5);
+      graphics.fillCircle(41, 31, 5);
+
+      // Pupilas.
+      graphics.fillStyle(0x102b16, 1);
+      graphics.fillCircle(24, 32, 2);
+      graphics.fillCircle(42, 32, 2);
+
+      // Gera a textura.
+      graphics.generateTexture('slime-placeholder', 64, 48);
+
+      graphics.destroy();
     }
 
     // CORPOS FÍSICOS DO CHÃO
@@ -892,127 +976,29 @@ class PrototypeScene extends Phaser.Scene {
       }
     }
 
-    // CRIAÇÃO DA TEXTURA TEMPORÁRIA DO SLIME
-    function createSlimePlaceholderTexture(scene) {
 
-      const graphics = scene.make.graphics({
-        x: 0,
-        y: 0,
-        add: false
-      });
-
-      // Corpo principal da gosma.
-      graphics.fillStyle(0x16803b, 1);
-      graphics.fillEllipse(32, 34, 60, 28);
-
-      // Parte mais clara do corpo.
-      graphics.fillStyle(0x38d96b, 1);
-      graphics.fillEllipse(32, 30, 54, 24);
-
-      // Brilho na superfície.
-      graphics.fillStyle(0xb7ff77, 1);
-      graphics.fillEllipse(24, 25, 16, 6);
-
-      // Olhos.
-      graphics.fillStyle(0xffffff, 1);
-      graphics.fillCircle(23, 31, 5);
-      graphics.fillCircle(41, 31, 5);
-
-      // Pupilas.
-      graphics.fillStyle(0x102b16, 1);
-      graphics.fillCircle(24, 32, 2);
-      graphics.fillCircle(42, 32, 2);
-
-      // Gera a textura.
-      graphics.generateTexture('slime-placeholder', 64, 48);
-
-      graphics.destroy();
-    }
-
-    // CRIAÇÃO DA TEXTURA TEMPORÁRIA DA POÇA DE GOSMA
+    // CRIAÇÃO DA TEXTURA DA POÇA DE GOSMA
+    // Recorta os pixels do último quadro (5) da animação de morte do slime
     function createSlimePuddleTexture(scene) {
-      const graphics = scene.make.graphics({
-        x: 0,
-        y: 0,
-        add: false
-      });
+      // A cena é reiniciada a cada tentativa, então só cria uma vez
+      if (scene.textures.exists('slime-puddle')) {
+        return;
+      }
 
-      // Corpo principal da poça.
-      graphics.fillStyle(0x16803b, 0.9);
-      graphics.fillEllipse(24, 8, 46, 14);
-      // Parte mais clara da gosma.
-      graphics.fillStyle(0x65e879, 0.9);
-      graphics.fillEllipse(22, 6, 25, 6);
-      // Pequenas bolhas.
-      graphics.fillStyle(0xb7ff77, 0.9);
-      graphics.fillCircle(9, 5, 3);
-      graphics.fillCircle(38, 7, 3);
-      graphics.generateTexture('slime-puddle', 48, 16);
+      const source = scene.textures.get('slime-death').getSourceImage();
 
-      graphics.destroy();
+      // 30 × 6 px: a gosma (30 × 3) fica na parte de baixo, e as 3 linhas
+      // transparentes de cima mantêm a hitbox com 12 px de altura no mundo
+      const texture = scene.textures.createCanvas('slime-puddle', 30, 6);
+      const ctx = texture.getContext();
+
+      // Pixels da gosma no quadro 5: x = 5 * 64 + 17, y = 45, 30 × 3 px
+      ctx.drawImage(source, 5 * 64 + 17, 45, 30, 3, 0, 3, 30, 3);
+
+      texture.refresh();
     }
 
-    function createSlimeProjectileTexture(scene) {
-      const graphics = scene.make.graphics({
-        x: 0,
-        y: 0,
-        add: false
-      });
 
-      graphics.fillStyle(0x16803b, 1);
-      graphics.fillEllipse(12, 8, 22, 14);
-
-      graphics.fillStyle(0x65e879, 1);
-      graphics.fillEllipse(11, 6, 14, 7);
-
-      graphics.fillStyle(0xb7ff77, 1);
-      graphics.fillCircle(7, 5, 2);
-
-      graphics.generateTexture('slime-projectile', 24, 16);
-      graphics.destroy();
-    }
-
-    // CRIAÇÃO DA TEXTURA TEMPORÁRIA DO FRASCO
-    function createBottlePlaceholderTexture(scene) {
-      const graphics = scene.make.graphics({
-        x: 0,
-        y: 0,
-        add: false
-      });
-
-      // Silhueta externa do vidro.
-      graphics.fillStyle(0x164e36, 1);
-      graphics.fillEllipse(28, 45, 52, 42);
-      graphics.fillRect(18, 8, 20, 29);
-
-      // Parte interna do vidro.
-      graphics.fillStyle(0x8bd5b4, 0.8);
-      graphics.fillEllipse(28, 45, 44, 34);
-      graphics.fillRect(21, 10, 14, 25);
-
-      // Solução verde dentro do frasco.
-      graphics.fillStyle(0x39b54a, 1);
-      graphics.fillEllipse(28, 51, 38, 20);
-
-      // Pequenas bolhas da solução.
-      graphics.fillStyle(0xc9ff88, 1);
-      graphics.fillCircle(21, 45, 3);
-      graphics.fillCircle(31, 39, 2);
-      graphics.fillCircle(36, 49, 2);
-
-      // Reflexo no vidro.
-      graphics.fillStyle(0xe5fff0, 0.85);
-      graphics.fillRect(10, 37, 3, 12);
-
-      // Rolha do frasco.
-      graphics.fillStyle(0x6b4428, 1);
-      graphics.fillRect(17, 3, 22, 7);
-
-      // Gera a textura.
-      graphics.generateTexture('bottle-placeholder', 56, 68);
-
-      graphics.destroy();
-    }
 
     // CRIAÇÃO DA TEXTURA TEMPORÁRIA DO RESPINGO
     function createBottleDropTexture(scene) {
@@ -1100,6 +1086,17 @@ class PrototypeScene extends Phaser.Scene {
       repeat: 0
     });
 
+    // Parry
+    this.anims.create({
+      key: 'marie-parry',
+      frames: this.anims.generateFrameNumbers('marie-parry', {
+        start: 0,
+        end: 2
+      }),
+      frameRate: 15,
+      repeat: 0
+    });
+
     this.player.play('marie-idle');
 
     // Vida | Corações
@@ -1159,18 +1156,81 @@ class PrototypeScene extends Phaser.Scene {
     // SISTEMA DE DOCUMENTOS COLETÁVEIS
     this.createResearchCollectibles();
 
+    // ANIMAÇÕES DOS SLIMES E DO PROJÉTIL //
+    if (!this.anims.exists('slime-run')) {
+      // Corrida do slime
+      this.anims.create({
+        key: 'slime-run',
+        frames: this.anims.generateFrameNumbers('slime-run', {
+          start: 0,
+          end: 3
+        }),
+        frameRate: 8,
+        repeat: -1
+      });
+
+      // Morte do slime
+      this.anims.create({
+        key: 'slime-death',
+        frames: this.anims.generateFrameNumbers('slime-death', {
+          start: 0,
+          end: 5
+        }),
+        frameRate: 10,
+        repeat: 0
+      });
+
+      // Projétil em movimento (loop)
+      this.anims.create({
+        key: 'slime-projectile-fly',
+        frames: this.anims.generateFrameNumbers('slime-projectile', {
+          start: 0,
+          end: 9
+        }),
+        frameRate: 14,
+        repeat: -1
+      });
+
+      // Quebra do projétil
+      this.anims.create({
+        key: 'slime-projectile-break',
+        frames: this.anims.generateFrameNumbers('slime-projectile', {
+          start: 10,
+          end: 14
+        }),
+        frameRate: 20,
+        repeat: 0
+      });
+    }
+
     // INIMIGOS - SLIMES //
     // Cada slime possui patrulha, ataque e intervalo de poças independentes.
     this.slimes = SLIME_CONFIGURATIONS.map((config) => {
 
       const slime = this.physics.add.sprite(
         config.x,
-        config.y,
-        'slime-placeholder'
+        config.y - SLIME_SPAWN_Y_OFFSET,
+        'slime-run',
+        0
       );
+
+      // Arte de 64 × 64 desenhada em escala 2
+      slime.setScale(2);
+      // Atualiza a escala conhecida pelo corpo físico antes de ajustar o tamanho
+      slime.body.updateFromGameObject();
+
+      // Área de colisão: 24x14px
+      slime.body.setSize(24, 14);
+      slime.body.setOffset(20, 34);
 
       slime.setCollideWorldBounds(true);
       slime.setBounce(0);
+
+      // Controla se o slime está tocando a animação de morte
+      slime.setData('isDying', false);
+
+      // Animação de corrida
+      slime.play('slime-run');
 
       // Colisão com o chão e as plataformas.
       this.physics.add.collider(slime, this.platforms);
@@ -1218,11 +1278,33 @@ class PrototypeScene extends Phaser.Scene {
     this.slime = this.slimes[0]?.sprite ?? null;
 
     // INIMIGO 2 - FRASCO //
+    // A arte encosta no fundo do quadro (504 px), então o centro do sprite
+    // fica meia altura (252 px) acima dos pés
     this.bottle = this.physics.add.staticSprite(
       2900,
-      468,
-      'bottle-placeholder'
+      BOTTLE_FEET_Y - 252 * BOTTLE_SCALE,
+      'bottle',
+      0
     );
+
+    // Aplica a escala e atualiza o corpo estático
+    this.bottle.setScale(BOTTLE_SCALE);
+    this.bottle.refreshBody();
+
+    // Animação do líquido em loop
+    if (!this.anims.exists('bottle-idle')) {
+      this.anims.create({
+        key: 'bottle-idle',
+        frames: this.anims.generateFrameNumbers('bottle', {
+          start: 0,
+          end: 5
+        }),
+        frameRate: 6,
+        repeat: -1
+      });
+    }
+
+    this.bottle.play('bottle-idle');
 
     // CONFIGURAÇÃO DO ATAQUE DO FRASCO
     this.bottleAttack = {
@@ -1305,7 +1387,7 @@ class PrototypeScene extends Phaser.Scene {
       );
     }
 
-    // CONFIGURAÇÃO DOS CONTROLES //
+    // CONFIGURAÇÃO DOS CONTROLES DO TECLADO//
 
     this.keys = this.input.keyboard.addKeys({
       left: Phaser.Input.Keyboard.KeyCodes.A,
@@ -1313,6 +1395,62 @@ class PrototypeScene extends Phaser.Scene {
       jump: Phaser.Input.Keyboard.KeyCodes.SPACE,
       parry: Phaser.Input.Keyboard.KeyCodes.K
     });
+
+    // SISTEMA DE CONTROLE GAMEPAD
+    // Referência ao controle conectado.
+    this.gamepad = null;
+
+    // Detecta quando um controle é conectado.
+    this.input.gamepad.on('connected', (pad) => {
+      this.gamepad = pad;
+
+      console.log('Controle conectado:', pad.id);
+    });
+
+    // Detecta quando um controle é desconectado.
+    this.input.gamepad.on('disconnected', (pad) => {
+      console.log('Controle desconectado:', pad.id);
+
+      // Atualiza a referência caso outro controle continue conectado.
+      if (this.gamepad && this.gamepad.index === pad.index) {
+        this.gamepad = this.input.gamepad.pad1 ?? null;
+      }
+    });
+
+    // Verifica se já existe um controle disponível.
+    this.gamepad = this.input.gamepad.pad1 ?? null;
+
+    if (this.gamepad) {
+      console.log('Controle já disponível:', this.gamepad.id);
+    }
+
+    // SISTEMA DE CONTROLE GAMEPAD
+    // Referência ao controle conectado.
+    this.gamepad = null;
+
+    // Detecta quando um controle é conectado.
+    this.input.gamepad.on('connected', (pad) => {
+      this.gamepad = pad;
+
+      console.log('Controle conectado:', pad.id);
+    });
+
+    // Detecta quando um controle é desconectado.
+    this.input.gamepad.on('disconnected', (pad) => {
+      console.log('Controle desconectado:', pad.id);
+
+      // Atualiza a referência caso outro controle continue conectado.
+      if (this.gamepad && this.gamepad.index === pad.index) {
+        this.gamepad = this.input.gamepad.pad1 ?? null;
+      }
+    });
+
+    // Verifica se já existe um controle disponível.
+    this.gamepad = this.input.gamepad.pad1 ?? null;
+
+    if (this.gamepad) {
+      console.log('Controle já disponível:', this.gamepad.id);
+    }
 
     // CONTROLES AO SAIR DA TELA CHEIA //
 
@@ -1362,21 +1500,12 @@ class PrototypeScene extends Phaser.Scene {
 
     // INTERFACE DO JOGO (HUD) //
 
-    // Instruções dos controles.
-    this.add.text(16, 14, 'A / D: mover     ESPAÇO: pular', {
-      fontFamily: 'Arial, Helvetica, sans-serif',
-      fontSize: '18px',
-      color: '#ffffff',
-      backgroundColor: '#172554',
-      padding: { x: 10, y: 8 }
-    }).setScrollFactor(0);
-
     // VIDA //
     this.lives = 3;
     this.isInvulnerable = false;
 
     // Exibe os corações do jogador.
-    this.lifeHud = this.add.sprite(-20, 100, 'life-hearts', 0);
+    this.lifeHud = this.add.sprite(20, 100, 'life-hearts', 0);
 
     this.lifeHud.setOrigin(0, 0);
     this.lifeHud.setScale(3);
@@ -1464,7 +1593,12 @@ class PrototypeScene extends Phaser.Scene {
     const isGoingUp = this.player.body.velocity.y < 0;
     const isAirborne = !isOnGround || isGoingUp;
 
-    if (!this.isLanding) {
+    // O parry só "está ativo" enquanto a animação dele estiver tocando
+    const isParryAnimating =
+      this.player.anims.isPlaying &&
+      this.player.anims.currentAnim?.key === 'marie-parry';
+
+    if (!this.isLanding && !isParryAnimating) {
       let animationKey;
       if (isAirborne) {
         // SUBIDA OU DESCIDA
@@ -1491,8 +1625,8 @@ class PrototypeScene extends Phaser.Scene {
       const patrol = slimeData.patrol;
       const attack = slimeData.attack;
 
-      // Slimes derrotados não recebem novas atualizações.
-      if (!slime.active) {
+      // Slimes derrotados ou morrendo não recebem novas atualizações.
+      if (!this.isSlimeAlive(slime)) {
         continue;
       }
 
@@ -1712,43 +1846,76 @@ class PrototypeScene extends Phaser.Scene {
         ease: 'Sine.easeInOut'
       });
 
-    // PULSAÇÃO DISCRETA DO CONTORNO
-    this.tweens.add({
-      targets: glow,
-      alpha: 1,
-      duration: 1200,
-      yoyo: true,
-      repeat: -1,
-      ease: 'Sine.easeInOut'
-    });
+      // PULSAÇÃO DISCRETA DO CONTORNO
+      this.tweens.add({
+        targets: glow,
+        alpha: 1,
+        duration: 1200,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
 
-    // Detecta quando Marie coleta um documento.
-    this.physics.add.overlap(
-      this.player,
-      this.researchFragments,
-      this.collectResearchFragment,
-      null,
-      this
-    );
-  }
+      // Detecta quando Marie coleta um documento.
+      this.physics.add.overlap(
+        this.player,
+        this.researchFragments,
+        this.collectResearchFragment,
+        null,
+        this
+      );
+    }
     // CONTADOR FIXO NA TELA
-    this.researchHud = this.add.text(
-      VIEW_WIDTH - 16,
-      14,
-      'PESQUISA: 0/3',
+    this.researchTitleHud = this.add.text(
+      43,
+      35,
+      'PESQUISA',
       {
-        fontFamily: PRESS_KEY_FONT,
-        fontSize: '18px',
-        color: '#ffffff',
-        backgroundColor: '#172554',
-        padding: { x: 9, y: 7 }
+        fontFamily: RESEARCH_HUD_FONT,
+        fontSize: '16px',
+        color: '#f6edda',
+        fontStyle: 'bold'
       }
     );
 
-    this.researchHud
-      .setOrigin(1, 0)
+    this.researchTitleHud
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(300)
+      .setResolution(2);
+
+    // O contador fica imediatamente à direita da palavra PESQUISA.
+    // A posição usa a largura real do texto para evitar sobreposição.
+    this.researchCountHud = this.add.text(
+      this.researchTitleHud.x + this.researchTitleHud.width + 12,
+      35,
+      '0/3',
+      {
+        fontFamily: RESEARCH_HUD_FONT,
+        fontSize: '16px',
+        color: '#f6edda'
+      }
+    );
+
+    this.researchCountHud
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(300)
+      .setResolution(2);
+
+    // Ornamento horizontal abaixo do título e do contador.
+    this.researchHudDivider = this.add.image(
+      15,
+      55,
+      'research-hud-divider'
+    );
+
+    this.researchHudDivider
+      .setOrigin(0, 0)
+      .setDisplaySize(210, 48)
       .setScrollFactor(0)
       .setDepth(300);
+
 
     // DOCUMENTO COMPLETO
     // Permanece oculto até a coleta dos três fragmentos.
@@ -1790,8 +1957,8 @@ class PrototypeScene extends Phaser.Scene {
 
     this.researchFragmentsCollected++;
     // Atualiza o contador.
-    this.researchHud.setText(
-      `PESQUISA: ${this.researchFragmentsCollected}/3`
+    this.researchCountHud.setText(
+      `${this.researchFragmentsCollected}/3`
     );
     console.log(
       `Fragmento ${fragmentIndex} coletado: ${this.researchFragmentsCollected}/3`
@@ -1802,9 +1969,220 @@ class PrototypeScene extends Phaser.Scene {
       this.researchFragmentsCollected === RESEARCH_FRAGMENT_POSITIONS.length
     ) {
       this.researchComplete = true;
-      this.researchHud
-        .setText('PESQUISA COMPLETA!')
-        .setColor('#b9ffc9');
+      this.researchTitleHud.setColor('#e2b95b');
+      this.researchCountHud
+        .setText('3/3')
+        .setColor('#e2b95b');
+      // Exibe o documento reconstruído.
+      this.researchCompleteIcon.setVisible(true);
+      this.tweens.add({
+        targets: this.researchCompleteIcon,
+        alpha: 1,
+        duration: 350,
+        ease: 'Linear'
+      });
+      console.log('Todos os fragmentos da pesquisa foram recuperados!');
+    }
+  }
+
+  // SISTEMA DE DOCUMENTOS COLETÁVEIS
+  createResearchCollectibles() {
+    this.researchFragmentsCollected = 0;
+    this.researchComplete = false;
+    // Grupo que armazenará os documentos.
+    this.researchFragments = this.physics.add.staticGroup();
+    // Criação dos três fragmentos.
+    for (const fragmentConfig of RESEARCH_FRAGMENT_POSITIONS) {
+      const fragment = this.researchFragments.create(
+        fragmentConfig.x,
+        fragmentConfig.y,
+        fragmentConfig.key
+      );
+
+      // Define o tamanho visual.
+      fragment.setDisplaySize(
+        RESEARCH_FRAGMENT_DISPLAY_SIZE,
+        RESEARCH_FRAGMENT_DISPLAY_SIZE
+      );
+      fragment.setDepth(3);
+
+      // CONTORNO BRANCO DO DOCUMENTO
+      const glow = this.add.image(
+        fragment.x,
+        fragment.y,
+        fragmentConfig.key
+      );
+      // Apenas 2 pixels maiores que o documento.
+      // Isso cria uma borda fina.
+      glow.setDisplaySize(
+        RESEARCH_FRAGMENT_DISPLAY_SIZE + 3.5,
+        RESEARCH_FRAGMENT_DISPLAY_SIZE + 3.5
+      );
+
+      // Silhueta branca.
+      glow.setTintFill(0xffffff);
+      // Branco intenso.
+      glow.setAlpha(0.85);
+      // Mantém o contorno atrás do documento.
+      glow.setDepth(2);
+      // Guarda a referência para remover na coleta.
+      fragment.setData('glow', glow);
+      // Guarda a identificação do fragmento.
+      fragment.setData('fragmentIndex', fragmentConfig.index);
+      // Atualiza a área de colisão depois de redimensionar a imagem.
+      fragment.refreshBody();
+
+
+      // ROTAÇÃO HORIZONTAL DO DOCUMENTO
+      // Guarda a escala original.
+      const fragmentScaleX = fragment.scaleX;
+      const glowScaleX = glow.scaleX;
+      // Faz o documento virar de lado.
+      this.tweens.add({
+        targets: fragment,
+        scaleX: -fragmentScaleX,
+        duration: 1000,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
+      // O contorno acompanha o movimento.
+      this.tweens.add({
+        targets: glow,
+        scaleX: -glowScaleX,
+        duration: 1000,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
+
+      // PULSAÇÃO DISCRETA DO CONTORNO
+      this.tweens.add({
+        targets: glow,
+        alpha: 1,
+        duration: 1200,
+        yoyo: true,
+        repeat: -1,
+        ease: 'Sine.easeInOut'
+      });
+
+      // Detecta quando Marie coleta um documento.
+      this.physics.add.overlap(
+        this.player,
+        this.researchFragments,
+        this.collectResearchFragment,
+        null,
+        this
+      );
+    }
+    // CONTADOR FIXO NA TELA
+    this.researchTitleHud = this.add.text(
+      43,
+      35,
+      'PESQUISA',
+      {
+        fontFamily: RESEARCH_HUD_FONT,
+        fontSize: '16px',
+        color: '#f6edda',
+        fontStyle: 'bold'
+      }
+    );
+
+    this.researchTitleHud
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(300)
+      .setResolution(2);
+
+    // O contador fica imediatamente à direita da palavra PESQUISA.
+    // A posição usa a largura real do texto para evitar sobreposição.
+    this.researchCountHud = this.add.text(
+      this.researchTitleHud.x + this.researchTitleHud.width + 12,
+      35,
+      '0/3',
+      {
+        fontFamily: RESEARCH_HUD_FONT,
+        fontSize: '16px',
+        color: '#f6edda'
+      }
+    );
+
+    this.researchCountHud
+      .setOrigin(0, 0)
+      .setScrollFactor(0)
+      .setDepth(300)
+      .setResolution(2);
+
+    // Ornamento horizontal abaixo do título e do contador.
+    this.researchHudDivider = this.add.image(
+      15,
+      55,
+      'research-hud-divider'
+    );
+
+    this.researchHudDivider
+      .setOrigin(0, 0)
+      .setDisplaySize(210, 48)
+      .setScrollFactor(0)
+      .setDepth(300);
+
+
+    // DOCUMENTO COMPLETO
+    // Permanece oculto até a coleta dos três fragmentos.
+    this.researchCompleteIcon = this.add.image(
+      VIEW_WIDTH - 25,
+      72,
+      'research-document-complete'
+    );
+
+    this.researchCompleteIcon
+      .setOrigin(1, 0)
+      .setDisplaySize(34, 44)
+      .setScrollFactor(0)
+      .setDepth(300)
+      .setAlpha(0)
+      .setVisible(false);
+  }
+
+  // COLETA DE UM FRAGMENTO
+  collectResearchFragment(player, fragment) {
+    if (!fragment.active) {
+      return;
+    }
+    const fragmentIndex = fragment.getData('fragmentIndex');
+
+    // Interrompe as animações do documento.
+    this.tweens.killTweensOf(fragment);
+    // Recupera o brilho associado ao documento.
+    const glow = fragment.getData('glow');
+
+    // Interrompe e remove o brilho.
+    if (glow) {
+      this.tweens.killTweensOf(glow);
+      glow.destroy();
+    }
+
+    // Desativa o documento e sua área de contato.
+    fragment.disableBody(true, true);
+
+    this.researchFragmentsCollected++;
+    // Atualiza o contador.
+    this.researchCountHud.setText(
+      `${this.researchFragmentsCollected}/3`
+    );
+    console.log(
+      `Fragmento ${fragmentIndex} coletado: ${this.researchFragmentsCollected}/3`
+    );
+    // Verifica se os três documentos foram encontrados.
+    if (
+      !this.researchComplete &&
+      this.researchFragmentsCollected === RESEARCH_FRAGMENT_POSITIONS.length
+    ) {
+      this.researchComplete = true;
+      this.researchTitleHud.setColor('#e2b95b');
+      this.researchCountHud
+        .setText('3/3')
+        .setColor('#e2b95b');
       // Exibe o documento reconstruído.
       this.researchCompleteIcon.setVisible(true);
       this.tweens.add({
@@ -1870,8 +2248,41 @@ class PrototypeScene extends Phaser.Scene {
 
     // VERIFICAÇÃO DE DERROTA //
     if (this.lives === 0) {
+      this.registry.set('tentativas', (this.registry.get('tentativas') ?? 0) + 1);
       this.startDefeat();
     }
+  }
+
+  // FIM DA FASE: calcula a nota e abre a tela de resultado //
+  finishLevel() {
+    // Evita chamar duas vezes
+    if (this.levelFinished) {
+      return;
+    }
+    this.levelFinished = true;
+
+    const tempoSegundos = (this.time.now - this.levelStartTime) / 1000;
+
+    const resultado = Avaliacao.calcularAvaliacao({
+      fragmentos: this.researchFragmentsCollected,
+      vidas: this.lives,
+      slimes: this.slimesDefeated,
+      tempoSegundos: tempoSegundos
+    });
+
+    // Guarda o tempo junto do resultado para o ranking usar
+    resultado.tempoSegundos = tempoSegundos;
+
+    console.log('RESULTADO DA FASE:', resultado);
+
+    this.cameras.main.fadeOut(600, 0, 0, 0);
+
+    this.cameras.main.once(
+      Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
+      () => {
+        this.scene.start('ResultScene', { resultado });
+      }
+    );
   }
 
   // DERROTA: CONGELA A FASE E ESCURECE A TELA //
@@ -1921,12 +2332,18 @@ class PrototypeScene extends Phaser.Scene {
 
   // CRIAÇÃO DAS POÇAS DE GOSMA //
   createSlimePuddle(slime) {
-    // Cria a poça na posição atual do slime que a produziu.
+    // Cria a poça com a base na altura dos pés do slime que a produziu.
     const puddle = this.slimePuddles.create(
       slime.x,
-      slime.body.bottom - 4,
+      slime.body.bottom,
       'slime-puddle'
     );
+
+    // Escala 2, como o slime, com a origem na base da gosma
+    puddle.setOrigin(0.5, 1);
+    puddle.setScale(2);
+    // Atualiza o corpo estático para o novo tamanho e posição
+    puddle.refreshBody();
 
     // Remove a poça depois de 1,5 segundos.
     this.time.delayedCall(1500, () => {
@@ -1937,8 +2354,8 @@ class PrototypeScene extends Phaser.Scene {
   }
 
   shootSlimeProjectile(slime) {
-    // Verifica se o slime responsável pelo disparo ainda está ativo.
-    if (!slime || !slime.active) {
+    // Verifica se o slime responsável pelo disparo está vivo.
+    if (!this.isSlimeAlive(slime)) {
       return;
     }
 
@@ -1947,21 +2364,42 @@ class PrototypeScene extends Phaser.Scene {
 
     // Cria o projétil no grupo compartilhado.
     const projectile = this.slimeProjectiles.create(
-      slime.x + direction * 38,
-      slime.y - 3,
-      'slime-projectile'
+      slime.x + direction * 30,
+      slime.body.center.y - 3,
+      'slime-projectile',
+      0
     );
 
-    // Desativa a gravidade do projétil.
+    // Arte de 32 × 32 desenhada em escala 2
+    projectile.setScale(2);
+    projectile.body.updateFromGameObject();
+
+    // Área de colisão: 12 × 12 px de pixel art e 24x24 no game
+    projectile.body.setSize(12, 12);
+    projectile.body.setOffset(10, 10);
+
+    // Arte de 32 × 32 desenhada em escala 2
+    projectile.setScale(2);
+    projectile.body.updateFromGameObject();
+
+    // Área de colisão: 12 × 12 px de pixel art e 24x24 no game
+    projectile.body.setSize(12, 12);
+    projectile.body.setOffset(10, 10);
+
+    // Desativa a gravidade do projétil
     projectile.body.setAllowGravity(false);
 
     // Define sua velocidade e direção.
     projectile.setVelocity(direction * 350, 0);
+    projectile.setFlipX(direction < 0);
     projectile.setDepth(slime.depth + 1);
 
-    // Remove o projétil após 1,5 segundos.
-    this.time.delayedCall(1500, () => {
-      if (projectile.active) {
+    // Animação de movimento em loop
+    projectile.play('slime-projectile-fly');
+
+    // Remove o projétil após 2 segundos, se ele não atingir nada.
+    this.time.delayedCall(2000, () => {
+      if (projectile.active && !projectile.getData('isBreaking')) {
         projectile.destroy();
       }
     });
@@ -1973,7 +2411,7 @@ class PrototypeScene extends Phaser.Scene {
     const attack = slimeData.attack;
 
     // Impede preparações duplicadas para este slime.
-    if (!slime.active || attack.isPreparing) {
+    if (!this.isSlimeAlive(slime) || attack.isPreparing) {
       return;
     }
 
@@ -1986,8 +2424,8 @@ class PrototypeScene extends Phaser.Scene {
     // Aguarda o tempo de preparação.
     this.time.delayedCall(attack.windUp, () => {
 
-      // Verifica se este slime ainda existe.
-      if (!slime.active) {
+      // Verifica se este slime ainda existe e não está morrendo.
+      if (!this.isSlimeAlive(slime)) {
         attack.isPreparing = false;
         return;
       }
@@ -2020,6 +2458,10 @@ class PrototypeScene extends Phaser.Scene {
 
   // Por projétil
   handleSlimeProjectileContact(player, projectile) {
+    // Ignora projéteis que já estão quebrando.
+    if (projectile.getData('isBreaking')) {
+      return;
+    }
     // Evita processar novamente um projétil já refletido.
     if (projectile.getData('isReflected')) {
       return;
@@ -2030,17 +2472,70 @@ class PrototypeScene extends Phaser.Scene {
       projectile.setData('isReflected', true);
       // Inverte a direção horizontal do projétil.
       projectile.setVelocityX(-projectile.body.velocity.x);
+      projectile.setFlipX(projectile.body.velocity.x < 0);
       console.log('Projétil refletido!');
       return;
     }
-    // Se não houve parry, o projétil desaparece.
-    projectile.destroy();
+    // Se não houve parry, o projétil quebra.
+    this.breakSlimeProjectile(projectile);
     // Marie recebe dano.
     this.takeDamage();
   }
 
   destroySlimeProjectile(projectile) {
     projectile.destroy();
+  }
+
+  // O slime existe e não está tocando a animação de morte?
+  isSlimeAlive(slime) {
+    return !!slime && slime.active && !slime.getData('isDying');
+  }
+
+  // QUEBRA DO PROJÉTIL //
+  breakSlimeProjectile(projectile) {
+    // Impede executar a quebra mais de uma vez.
+    if (!projectile.active || projectile.getData('isBreaking')) {
+      return;
+    }
+    projectile.setData('isBreaking', true);
+
+    // Para o projétil e desliga sua colisão.
+    projectile.setVelocity(0, 0);
+    projectile.body.enable = false;
+
+    // Interrompe o loop de movimento e toca a quebra uma única vez.
+    projectile.play('slime-projectile-break');
+
+    // Remove o projétil do jogo quando a animação termina.
+    projectile.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+      projectile.destroy();
+    });
+  }
+
+  // MORTE DO SLIME //
+  killSlime(slime) {
+    // Impede executar a morte mais de uma vez.
+    if (!this.isSlimeAlive(slime)) {
+      return;
+    }
+    slime.setData('isDying', true);
+
+    // Conta para a avaliação (só chega aqui uma vez por slime)
+    this.slimesDefeated++;
+
+    // Cancela o aviso de ataque, para o slime e desliga sua colisão.
+    slime.clearTint();
+    slime.setVelocity(0, 0);
+    slime.body.enable = false;
+
+    // Toca a morte uma única vez.
+    slime.play('slime-death');
+
+    // Remove o slime quando a animação termina.
+    slime.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => {
+      slime.destroy();
+      console.log('Slime derrotado!');
+    });
   }
 
   // SISTEMA DE PARRY - PT2 //
@@ -2054,6 +2549,12 @@ class PrototypeScene extends Phaser.Scene {
     this.isParrying = true;
     console.log('Parry ativado!');
 
+    // Toca a animação de parry.
+    // Cancela uma aterrissagem em andamento: se o parry interrompesse essa animação,
+    // o evento de fim do pouso nunca dispararia e isLanding ficaria preso em true.
+    this.isLanding = false;
+    this.player.play('marie-parry');
+
     // Desativa a defesa depois de 100 milissegundos.
     this.time.delayedCall(100, () => {
       this.isParrying = false;
@@ -2063,8 +2564,13 @@ class PrototypeScene extends Phaser.Scene {
   // DANO CAUSADO PELO PROJÉTIL REFLETIDO
   handleReflectedProjectileHit(slime, projectile) {
 
-    // Impede processar um projétil ou slime que já foi removido.
-    if (!slime.active || !projectile.active) {
+    // Impede processar um projétil ou slime que já foi removido,
+    // além de projéteis que já estão quebrando e slimes que estão morrendo.
+    if (
+      !this.isSlimeAlive(slime) ||
+      !projectile.active ||
+      projectile.getData('isBreaking')
+    ) {
       return;
     }
 
@@ -2073,13 +2579,11 @@ class PrototypeScene extends Phaser.Scene {
       return;
     }
 
-    // Remove o projétil.
-    projectile.destroy();
+    // O projétil quebra no impacto.
+    this.breakSlimeProjectile(projectile);
 
-    // Remove o slime atingido.
-    slime.destroy();
-
-    console.log('Slime derrotado!');
+    // O slime atingido morre.
+    this.killSlime(slime);
   }
 
   // VERIFICAÇÕES - ATAQUE DO FRASCO //
@@ -2180,6 +2684,7 @@ class PrototypeScene extends Phaser.Scene {
   }
 
 }
+
 
 // CENA DE DERROTA //
 
@@ -2529,6 +3034,398 @@ class GameOverScene extends Phaser.Scene {
 
 }
 
+// CENA DE RESULTADO //
+
+class ResultScene extends Phaser.Scene {
+
+  constructor() {
+    super('ResultScene');
+  }
+
+  init(data) {
+    this.resultado = data.resultado;
+    this.isLeaving = false;
+    this.nextClicked = false;
+    this.saved = false;
+    this.nome = '';
+    this.onKey = null;
+  }
+
+  create() {
+    this.cameras.main.setBackgroundColor('#000000');
+    this.cameras.main.fadeIn(500, 0, 0, 0);
+
+    const fonte = PRESS_KEY_FONT;
+    const { pontos, nota, detalhes } = this.resultado;
+
+    // Título
+    this.add.text(VIEW_WIDTH / 2, 45, 'FASE CONCLUÍDA', {
+      fontFamily: fonte,
+      fontSize: '36px',
+      color: '#ffffff'
+    }).setOrigin(0.5);
+
+    // Lista de critérios (aparecem um por um)
+    const colunaEsquerda = 110;
+    const colunaDireita = 560;
+    const primeiraLinhaY = 120;
+    const alturaLinha = 38;
+    const intervalo = 350;
+
+    detalhes.forEach((item, i) => {
+      const y = primeiraLinhaY + i * alturaLinha;
+      const negativo = item.pontos < 0;
+      const cor = negativo ? '#ff9999' : '#ffffff';
+      const sinal = item.pontos > 0 ? '+' : '';
+
+      const rotulo = this.add.text(colunaEsquerda, y, item.rotulo, {
+        fontFamily: fonte,
+        fontSize: '22px',
+        color: cor
+      }).setOrigin(0, 0.5).setAlpha(0);
+
+      const valor = this.add.text(colunaDireita, y, `${sinal}${item.pontos}`, {
+        fontFamily: fonte,
+        fontSize: '22px',
+        color: cor
+      }).setOrigin(1, 0.5).setAlpha(0);
+
+      this.tweens.add({
+        targets: [rotulo, valor],
+        alpha: 1,
+        delay: 600 + i * intervalo,
+        duration: 300
+      });
+    });
+
+    // Momento em que a lista termina
+    const fimLista = 600 + detalhes.length * intervalo + 300;
+
+    // Linha separadora e total
+    const totalY = primeiraLinhaY + detalhes.length * alturaLinha + 15;
+
+    const linha = this.add.rectangle(
+      (colunaEsquerda + colunaDireita) / 2, totalY - 22,
+      colunaDireita - colunaEsquerda, 2, 0xffffff
+    ).setAlpha(0);
+
+    const rotuloTotal = this.add.text(colunaEsquerda, totalY, 'TOTAL', {
+      fontFamily: fonte,
+      fontSize: '26px',
+      color: '#f1c65c'
+    }).setOrigin(0, 0.5).setAlpha(0);
+
+    const valorTotal = this.add.text(colunaDireita, totalY, '0', {
+      fontFamily: fonte,
+      fontSize: '26px',
+      color: '#f1c65c'
+    }).setOrigin(1, 0.5).setAlpha(0);
+
+    this.tweens.add({
+      targets: [linha, rotuloTotal, valorTotal],
+      alpha: 1,
+      delay: fimLista,
+      duration: 300,
+      onComplete: () => {
+        // Contagem subindo até o total
+        const contador = { valor: 0 };
+        this.tweens.add({
+          targets: contador,
+          valor: pontos,
+          duration: 900,
+          ease: 'Cubic.easeOut',
+          onUpdate: () => valorTotal.setText(String(Math.round(contador.valor)))
+        });
+      }
+    });
+
+    // Nota grande (lado direito)
+    const coresNota = {
+      S: '#f1c65c',
+      A: '#8ff0ae',
+      B: '#7ec8ff',
+      C: '#c0c0c0'
+    };
+
+    const textoNota = this.add.text(790, 230, nota, {
+      fontFamily: fonte,
+      fontSize: '180px',
+      color: coresNota[nota] ?? '#ffffff'
+    }).setOrigin(0.5).setAlpha(0).setScale(2);
+
+    const legendaNota = this.add.text(790, 340, 'NOTA', {
+      fontFamily: fonte,
+      fontSize: '24px',
+      color: '#ffffff'
+    }).setOrigin(0.5).setAlpha(0);
+
+    this.tweens.add({
+      targets: textoNota,
+      alpha: 1,
+      scale: 1,
+      delay: fimLista + 1000,
+      duration: 500,
+      ease: 'Back.easeOut'
+    });
+
+    this.tweens.add({
+      targets: legendaNota,
+      alpha: 1,
+      delay: fimLista + 1000,
+      duration: 500
+    });
+
+    // Botão PRÓXIMO
+    const botoesDelay = fimLista + 1700;
+
+    this.createTextButton(
+      VIEW_WIDTH / 2, 490, 'PRÓXIMO', botoesDelay,
+      () => this.goToNext()
+    );
+
+    // Remove o listener de teclado se a cena for encerrada
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      if (this.onKey) {
+        this.input.keyboard.off('keydown', this.onKey);
+      }
+    });
+  }
+
+  // PRÓXIMO: escurece a tela e abre a digitação do nome (ou o ranking) //
+  goToNext() {
+    if (this.nextClicked) {
+      return;
+    }
+    this.nextClicked = true;
+
+    const { pontos, tempoSegundos } = this.resultado;
+
+    // Camada preta que cobre a tela de resultado
+    const overlay = this.add.rectangle(
+      VIEW_WIDTH / 2, VIEW_HEIGHT / 2, VIEW_WIDTH, VIEW_HEIGHT, 0x000000
+    ).setDepth(50).setAlpha(0);
+
+    // Container onde ficam os elementos das próximas telas
+    this.panel = this.add.container(0, 0).setDepth(51);
+
+    this.tweens.add({
+      targets: overlay,
+      alpha: 1,
+      duration: 400,
+      onComplete: () => {
+        if (Ranking.qualifica(pontos, tempoSegundos)) {
+          this.showNameEntry();
+        } else {
+          this.showRanking(null);
+        }
+      }
+    });
+  }
+
+  // Cria um texto dentro do painel
+  addPanelText(x, y, texto, tamanho, cor, origemX = 0.5) {
+    const t = this.add.text(x, y, texto, {
+      fontFamily: PRESS_KEY_FONT,
+      fontSize: `${tamanho}px`,
+      color: cor
+    }).setOrigin(origemX, 0.5);
+
+    this.panel.add(t);
+    return t;
+  }
+
+  // Faz o conteúdo do painel aparecer suavemente
+  fadeInPanel() {
+    this.panel.setAlpha(0);
+    this.tweens.add({ targets: this.panel, alpha: 1, duration: 400 });
+  }
+
+  // DIGITAR O NOME (estilo arcade) //
+  showNameEntry() {
+    const { pontos, nota, tempoSegundos } = this.resultado;
+    const max = Ranking.CONFIG.tamanhoMaxNome;
+
+    this.panel.removeAll(true);
+    this.nome = '';
+
+    this.addPanelText(VIEW_WIDTH / 2, 90, 'NOVO RECORDE!', 44, '#f1c65c');
+
+    this.addPanelText(
+      VIEW_WIDTH / 2, 155,
+      `NOTA ${nota}   |   ${pontos} PONTOS   |   ${Ranking.formatarTempo(tempoSegundos)}`,
+      22, '#ffffff'
+    );
+
+    this.addPanelText(VIEW_WIDTH / 2, 235, 'DIGITE SEU NOME', 28, '#ffffff');
+
+    const nomeTexto = this.addPanelText(VIEW_WIDTH / 2, 305, '', 52, '#8ff0ae');
+
+    this.addPanelText(
+      VIEW_WIDTH / 2, 400,
+      `Letras e números, até ${max} caracteres`, 18, '#8ea0aa'
+    );
+    this.addPanelText(
+      VIEW_WIDTH / 2, 435,
+      'BACKSPACE apaga     ENTER confirma', 20, '#ffffff'
+    );
+
+    // Mostra o nome em casas, ex.: P E D R O _ _ _ _ _
+    const atualizarNome = () => {
+      const casas = [];
+      for (let i = 0; i < max; i++) {
+        casas.push(this.nome[i] ?? '_');
+      }
+      nomeTexto.setText(casas.join(' '));
+    };
+    atualizarNome();
+
+    this.onKey = (event) => {
+      if (this.saved) {
+        return;
+      }
+
+      if (event.key === 'Enter') {
+        this.saved = true;
+        this.input.keyboard.off('keydown', this.onKey);
+
+        const resultadoRanking = Ranking.adicionar(
+          this.nome, pontos, nota, tempoSegundos
+        );
+
+        this.showRanking(resultadoRanking);
+        return;
+      }
+
+      if (event.key === 'Backspace') {
+        this.nome = this.nome.slice(0, -1);
+      } else if (/^[a-zA-Z0-9]$/.test(event.key) && this.nome.length < max) {
+        this.nome += event.key.toUpperCase();
+      }
+
+      atualizarNome();
+    };
+
+    this.input.keyboard.on('keydown', this.onKey);
+
+    this.fadeInPanel();
+  }
+
+  // TOP 5 //
+  // resultadoRanking: { posicao, lista } ou null (quando não entrou no Top 5)
+  showRanking(resultadoRanking) {
+    this.panel.removeAll(true);
+
+    const lista = resultadoRanking ? resultadoRanking.lista : Ranking.carregar();
+    const posicao = resultadoRanking ? resultadoRanking.posicao : null;
+
+    this.addPanelText(VIEW_WIDTH / 2, 50, 'TOP 5', 44, '#f1c65c');
+
+    // Colunas
+    const col = { pos: 130, nome: 200, nota: 520, pontos: 690, tempo: 840 };
+
+    // Cabeçalho
+    const cinza = '#8ea0aa';
+    this.addPanelText(col.pos, 112, 'POS', 18, cinza, 0);
+    this.addPanelText(col.nome, 112, 'NOME', 18, cinza, 0);
+    this.addPanelText(col.nota, 112, 'NOTA', 18, cinza, 0.5);
+    this.addPanelText(col.pontos, 112, 'PONTOS', 18, cinza, 1);
+    this.addPanelText(col.tempo, 112, 'TEMPO', 18, cinza, 1);
+
+    for (let i = 0; i < Ranking.CONFIG.maxEntradas; i++) {
+      const y = 165 + i * 52;
+      const e = lista[i];
+      const destaque = posicao === i + 1;
+      const cor = destaque ? '#f1c65c' : '#ffffff';
+
+      if (destaque) {
+        const faixa = this.add.rectangle(
+          VIEW_WIDTH / 2, y, 760, 44, 0xf1c65c, 0.15
+        ).setStrokeStyle(2, 0xf1c65c);
+        this.panel.add(faixa);
+      }
+
+      this.addPanelText(col.pos, y, `${i + 1}º`, 26, cor, 0);
+
+      if (e) {
+        this.addPanelText(col.nome, y, e.nome, 26, cor, 0);
+        this.addPanelText(col.nota, y, e.nota, 26, cor, 0.5);
+        this.addPanelText(col.pontos, y, String(e.pontos), 26, cor, 1);
+        this.addPanelText(col.tempo, y, Ranking.formatarTempo(e.tempo), 26, cor, 1);
+      } else {
+        this.addPanelText(col.nome, y, '---', 26, '#555555', 0);
+      }
+    }
+
+    // Mensagem final
+    const mensagem = posicao
+      ? `VOCÊ FICOU EM ${posicao}º LUGAR!`
+      : 'Você não entrou no Top 5 desta vez.';
+
+    this.addPanelText(
+      VIEW_WIDTH / 2, 440, mensagem, 24, posicao ? '#8ff0ae' : '#ff9999'
+    );
+
+    // Botões finais (são colocados dentro do painel)
+    const b1 = this.createTextButton(
+      VIEW_WIDTH / 2 - 150, 495, 'JOGAR NOVAMENTE', 400,
+      () => this.leaveTo('PrototypeScene')
+    );
+    const b2 = this.createTextButton(
+      VIEW_WIDTH / 2 + 150, 495, 'MENU PRINCIPAL', 400,
+      () => this.leaveTo('IntroScene', { skipToMenu: true })
+    );
+    this.panel.add([b1, b2]);
+
+    this.fadeInPanel();
+  }
+
+  // Botão de texto simples com hover
+  createTextButton(x, y, texto, delay, onClick) {
+    const botao = this.add.text(x, y, texto, {
+      fontFamily: PRESS_KEY_FONT,
+      fontSize: '24px',
+      color: '#ffffff'
+    }).setOrigin(0.5).setAlpha(0);
+
+    this.tweens.add({
+      targets: botao,
+      alpha: 1,
+      delay: delay,
+      duration: 500,
+      onComplete: () => {
+        botao.setInteractive({ useHandCursor: true });
+      }
+    });
+
+    botao.on('pointerover', () => botao.setColor('#f1c65c'));
+    botao.on('pointerout', () => botao.setColor('#ffffff'));
+    botao.on('pointerdown', onClick);
+
+    return botao;
+  }
+
+  // Saída da tela de resultado
+  leaveTo(sceneKey, data) {
+    if (this.isLeaving) {
+      return;
+    }
+    this.isLeaving = true;
+
+    // Nova partida: zera as derrotas acumuladas
+    this.registry.set('tentativas', 0);
+
+    this.cameras.main.fadeOut(600, 0, 0, 0);
+
+    this.cameras.main.once(
+      Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE,
+      () => {
+        this.scene.start(sceneKey, data);
+      }
+    );
+  }
+
+}
+
 // CONFIGURAÇÃO DO PHASER //
 
 const gameConfig = {
@@ -2541,6 +3438,10 @@ const gameConfig = {
   backgroundColor: '#cdeeff',
 
   pixelArt: true,
+
+  input: {
+    gamepad: true
+  },
 
   scale: {
     mode: Phaser.Scale.FIT,
@@ -2557,7 +3458,7 @@ const gameConfig = {
     }
   },
 
-  scene: [IntroScene, PrototypeScene, GameOverScene]
+  scene: [IntroScene, PrototypeScene, GameOverScene, ResultScene]
 };
 
 
