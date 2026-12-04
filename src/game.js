@@ -36,6 +36,47 @@
   console.log('Correção de compatibilidade do Gamepad aplicada.');
 })();
 
+  // ATALHO GLOBAL DO GAMEPAD — BOTÃO LB
+  window.installLBRestart = function (scene) {
+
+    const gamepadPlugin = scene.input.gamepad;
+
+    if (!gamepadPlugin) {
+      return;
+    }
+
+    let restartRequested = false;
+
+    const handleLBPress = (pad, button) => {
+
+      // LB corresponde ao botão 4 no mapeamento padrão Xbox.
+      if (button.index !== 4 || restartRequested) {
+        return;
+      }
+
+      restartRequested = true;
+
+      const currentScene = scene.sys.settings.key;
+
+      console.log('LB pressionado: retornando à fase.');
+
+      // Se já estiver na gameplay, reinicia a própria cena.
+      if (currentScene === 'PrototypeScene') {
+        scene.scene.restart();
+      } else {
+        // De qualquer outra tela, inicia a gameplay.
+        scene.scene.start('PrototypeScene');
+      }
+    };
+
+    gamepadPlugin.on('down', handleLBPress);
+
+    // Remove o evento ao encerrar a cena para evitar duplicações.
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      gamepadPlugin.off('down', handleLBPress);
+    });
+  };
+
 // CONFIGURAÇÕES GERAIS //
 
 const VIEW_WIDTH = 960;
@@ -288,6 +329,8 @@ class IntroScene extends Phaser.Scene {
   }
 
   create() {
+    window.installLBRestart(this);
+
     this.cameras.main.setBackgroundColor('#000000');
 
     // Garante que a fonte esteja carregada antes da imagem aparecer
@@ -881,6 +924,7 @@ class PrototypeScene extends Phaser.Scene {
 
 
   create() {
+    window.installLBRestart(this);
 
     // PLANO DE FUNDO COM PARALAXE //
     this.createBackground();
@@ -1628,6 +1672,7 @@ class PrototypeScene extends Phaser.Scene {
     const gamepadAIsDown = !!pad?.A;
     const gamepadXIsDown = !!pad?.X;
     const gamepadYIsDown = !!pad?.Y;
+    
 
     // Detecta somente o primeiro frame do pressionamento.
     const gamepadJumpJustPressed =
@@ -2672,6 +2717,8 @@ class GameOverScene extends Phaser.Scene {
   }
 
   create() {
+    window.installLBRestart(this);
+
     // Tela completamente escura
     this.cameras.main.setBackgroundColor('#000000');
     // A cena é reaproveitada a cada derrota, então o estado precisa ser zerado
